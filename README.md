@@ -35,6 +35,9 @@ Generator of GitHub profile READMEs in the Material 3 Expressive style. The prof
 - Adding a social or button opens a searchable platform picker with ready-made links: email, website, phone, GitHub, YouTube, Instagram, Telegram, Discord, TikTok, and more. Recently used platforms are shown first, and a bare `@handle` is turned into the full profile link.
 - Templates, a shareable link to a setup and a "make one like this" page for any profile built with the generator.
 - English and Russian interface.
+- Installable app with offline support: a web manifest, an app icon and a service worker cache the app shell, a banner shows when the connection drops, and a notice offers a refresh when a new version ships.
+- SEO ready: Open Graph and Twitter cards with a social preview image, JSON-LD structured data, a canonical URL, `robots.txt` and `sitemap.xml`.
+- Keyboard and screen-reader friendly: a skip link, focus trapping in dialogs and labelled controls.
 
 ## Screenshots
 

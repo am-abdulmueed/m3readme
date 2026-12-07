@@ -3,9 +3,52 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Material 3 Expressive profile README generator for GitHub" />
+    <meta name="description" content="Design a Material 3 Expressive GitHub profile README: live preview, blocks, palettes and themes, with one-click install to your profile repository." />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath fill='%23FF5CA8' d='M50 4c6 0 9 6 15 7s12-2 16 2 1 10 2 16 7 9 7 15-6 9-7 15 2 12-2 16-10 1-16 2-9 7-15 7-9-6-15-7-12 2-16-2-1-10-2-16-7-9-7-15 6-9 7-15-2-12 2-16 10-1 16-2 9-7 15-7z'/%3E%3C/svg%3E" />
-    <title>M3Readme</title>
+    <title>M3Readme — Material 3 Expressive GitHub profile README generator</title>
+    <!-- SEO -->
+    <meta name="robots" content="index,follow" />
+    <link rel="canonical" href="https://am-abdulmueed.me/m3readme/" />
+    <meta name="theme-color" content="#fff8f8" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#22191c" media="(prefers-color-scheme: dark)" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="M3Readme" />
+    <meta property="og:title" content="M3Readme — Material 3 Expressive GitHub profile README generator" />
+    <meta property="og:description" content="Design a Material 3 Expressive GitHub profile README with a live preview, then install it to your profile repository." />
+    <meta property="og:url" content="https://am-abdulmueed.me/m3readme/" />
+    <meta property="og:image" content="https://am-abdulmueed.me/m3readme/og.jpg" />
+    <meta property="og:image:width" content="1376" />
+    <meta property="og:image:height" content="768" />
+    <meta property="og:image:alt" content="M3Readme editor with a live Material 3 README preview" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="M3Readme — Material 3 Expressive GitHub profile README generator" />
+    <meta name="twitter:description" content="Design a Material 3 Expressive GitHub profile README with a live preview, then install it to your profile repository." />
+    <meta name="twitter:image" content="https://am-abdulmueed.me/m3readme/og.jpg" />
+    <meta name="twitter:image:alt" content="M3Readme editor with a live Material 3 README preview" />
+
+    <!-- PWA -->
+    <link rel="apple-touch-icon" href="%BASE_URL%icon.svg" />
+    <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
+    <meta name="application-name" content="M3Readme" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="M3Readme" />
+
+    <!-- Structured data -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "M3Readme",
+        "url": "https://am-abdulmueed.me/m3readme/",
+        "description": "Material 3 Expressive profile README generator for GitHub.",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Any",
+        "inLanguage": ["en", "ru"],
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "author": { "@type": "Person", "name": "Abdul Mueed", "url": "https://github.com/am-abdulmueed" }
+      }
+    </script>
+
     <script>
       if (location.hostname === "am-abdulmueed.me" || location.hostname === "am-abdulmueed.github.io") {
         const s = document.createElement("script");
@@ -17,6 +60,7 @@
     </script>
   </head>
   <body>
+    <a class="skip-link" href="#main">Skip to content</a>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

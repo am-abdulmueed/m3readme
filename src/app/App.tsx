@@ -155,6 +155,35 @@ function useWide() {
   return wide;
 }
 
+interface InstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+}
+
+function useInstall() {
+  const [deferred, setDeferred] = useState<InstallPromptEvent | null>(null);
+  useEffect(() => {
+    const onPrompt = (e: Event) => {
+      e.preventDefault();
+      setDeferred(e as InstallPromptEvent);
+    };
+    const onInstalled = () => setDeferred(null);
+    addEventListener("beforeinstallprompt", onPrompt);
+    addEventListener("appinstalled", onInstalled);
+    return () => {
+      removeEventListener("beforeinstallprompt", onPrompt);
+      removeEventListener("appinstalled", onInstalled);
+    };
+  }, []);
+  const install = useCallback(async () => {
+    if (!deferred) return;
+    await deferred.prompt();
+    await deferred.userChoice;
+    setDeferred(null);
+  }, [deferred]);
+  return { canInstall: !!deferred, install };
+}
+
 const kebab = (s: string) => s.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase());
 
 // App
@@ -180,6 +209,9 @@ export default function App() {
   const isDemo = config.login === DEMO_LOGIN;
   const [landing, setLanding] = useState(Boolean(from));
   const field = useRef<HTMLInputElement>(null);
+  const { canInstall, install: promptInstall } = useInstall();
+  const [update, setUpdate] = useState(false);
+  const [offline, setOffline] = useState(() => !navigator.onLine);
 
   const set = useCallback((fn: (c: Config) => Config) => setConfig(fn), []);
 
@@ -195,6 +227,22 @@ export default function App() {
     const id = setTimeout(() => setToast(null), 4200);
     return () => clearTimeout(id);
   }, [toast]);
+
+  useEffect(() => {
+    const on = () => setUpdate(true);
+    addEventListener("m3readme:update", on);
+    return () => removeEventListener("m3readme:update", on);
+  }, []);
+
+  useEffect(() => {
+    const on = () => setOffline(!navigator.onLine);
+    addEventListener("online", on);
+    addEventListener("offline", on);
+    return () => {
+      removeEventListener("online", on);
+      removeEventListener("offline", on);
+    };
+  }, []);
 
   useEffect(() => {
     if (usedIcons(config, data).some((n) => !hasIcon(n))) loadAllIcons().then(() => setIconsTick((x) => x + 1));
@@ -359,6 +407,7 @@ export default function App() {
           }}
           onScratch={() => leaveLanding(defaults(DEMO_LOGIN, lang))}
         />
+        <Notices t={t} toast={toast} offline={offline} update={update} />
       </div>
     );
   }
@@ -404,11 +453,12 @@ export default function App() {
             title={`${t.theme}: ${t[theme]}`}
             onClick={() => setTheme(theme === "system" ? (dark ? "light" : "dark") : theme === "dark" ? "light" : "system")}
           />
+          {canInstall && <IconButton icon="install_desktop" title={t.install} onClick={promptInstall} />}
           <Button icon="download" onClick={download}>{t.download}</Button>
         </div>
       </header>
 
-      <main className="stage">
+      <main id="main" className="stage">
         <motion.div className="stage-inner" animate={{ paddingRight: shiftForSheet }} transition={spring}>
           <AnimatePresence initial={false}>
             {(isDemo || data !== DEMO) && (
@@ -490,14 +540,38 @@ export default function App() {
             avatar={avatar}
             onLogin={(login) => setConfig((c) => ({ ...c, login }))}
             onClose={() => setDialog(false)}
+            onCopied={() => setToast(t.codeCopied)}
           />
         )}
       </AnimatePresence>
 
+      <Notices t={t} toast={toast} offline={offline} update={update} />
+    </div>
+  );
+}
+
+// Parts
+function Notices({ t, toast, offline, update }: { t: Dict; toast: string | null; offline: boolean; update: boolean }) {
+  const from = { y: 80, opacity: 0 };
+  return (
+    <div className="notices">
       <AnimatePresence>
-        {toast && (
-          <motion.div className="toast" role="status" initial={{ y: 80, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 80, opacity: 0 }} transition={bouncy}>
-            {toast}
+        {toast && <motion.div key="toast" className="toast" role="status" initial={from} animate={{ y: 0, opacity: 1 }} exit={from} transition={bouncy}>{toast}</motion.div>}
+      </AnimatePresence>
+      <AnimatePresence>
+        {offline && (
+          <motion.div key="offline" className="notice" role="status" initial={from} animate={{ y: 0, opacity: 1 }} exit={from} transition={bouncy}>
+            <Glyph name="wifi_off" size={18} />
+            {t.offline}
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {update && (
+          <motion.div key="update" className="notice update" role="status" initial={from} animate={{ y: 0, opacity: 1 }} exit={from} transition={bouncy}>
+            <Glyph name="refresh" size={18} />
+            <span>{t.updateReady}</span>
+            <button type="button" onClick={() => location.reload()}>{t.updateBtn}</button>
           </motion.div>
         )}
       </AnimatePresence>
@@ -505,7 +579,6 @@ export default function App() {
   );
 }
 
-// Parts
 function Logo() {
   const shape = useCycle(CYCLE, 2600);
   return (
@@ -614,7 +687,7 @@ function Sheet({ title, children, onClose, wide, t }: { title: string; children:
 
 type Phase = "choose" | "zip" | "code" | "confirm" | "work" | "done" | "error";
 
-function GetDialog({ t, config, data, avatar, onLogin, onClose }: { t: Dict; config: Config; data: Data; avatar: string | null; onLogin: (l: string) => void; onClose: () => void }) {
+function GetDialog({ t, config, data, avatar, onLogin, onClose, onCopied }: { t: Dict; config: Config; data: Data; avatar: string | null; onLogin: (l: string) => void; onClose: () => void; onCopied: () => void }) {
   const [phase, setPhase] = useState<Phase>("choose");
   const [code, setCode] = useState<DeviceCode | null>(null);
   const [step, setStep] = useState(0);
@@ -697,10 +770,22 @@ function GetDialog({ t, config, data, avatar, onLogin, onClose }: { t: Dict; con
       <div className="get-center">
         <h2>{t.codeTitle}</h2>
         <p>{t.codeText}</p>
-        <button type="button" className="user-code" onClick={() => code && navigator.clipboard?.writeText(code.user_code)} title={t.copy}>
+        <motion.button
+          type="button"
+          className="user-code"
+          whileTap={{ scale: 0.94 }}
+          whileHover={{ scale: 1.03 }}
+          transition={bouncy}
+          onClick={() => {
+            if (!code) return;
+            navigator.clipboard?.writeText(code.user_code).catch(() => {});
+            onCopied();
+          }}
+          title={t.copy}
+        >
           {code?.user_code}
           <Glyph name="content_copy" size={22} />
-        </button>
+        </motion.button>
         <Button icon="open_in_new" href={code?.verification_uri}>{t.openGithub}</Button>
         <div className="get-wait"><Loader /> {t.waiting}</div>
       </div>
@@ -818,7 +903,7 @@ function Landing({ login, t, dark, lang, onRemix, onScratch }: { login: string; 
     if (hero) URL.revokeObjectURL(hero);
   }, [hero]);
   return (
-    <main className="landing">
+    <main id="main" className="landing">
       <motion.div className="land-card" initial={{ opacity: 0, y: 30, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={spring}>
         <Logo />
         <h1>{t.landTitle}</h1>
