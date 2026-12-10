@@ -1,14 +1,14 @@
 import { hexFromArgb, sourceColorFromImage } from "@material/material-color-utilities";
 import { AnimatePresence, motion, Reorder, useDragControls } from "motion/react";
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { projectList } from "../render/blocks";
 import { deflateSync, inflateSync, strFromU8, strToU8 } from "fflate";
 import { BLOCKS, defaults, palette, render, REPO_URL, SITE_URL, slug, usedIcons, type BlockId, type Config, type Data, type Lang, type ShapeName } from "../render";
-import { buildZip, DEMO, hasIcon, LoadError, loadAllIcons, loadProfile, profileFiles, store } from "./data";
+import { buildPreviewPage, buildZip, DEMO, hasIcon, LoadError, loadAllIcons, loadProfile, profileFiles, store } from "./data";
 import { existingReadme, install, InstallError, requestCode, waitForToken, whoami, type DeviceCode } from "./install";
 import { SheetBody, type SheetId } from "./editors";
 import { DICTS, type Dict } from "./i18n";
-import { bouncy, Button, Glyph, IconButton, Morph, spring, useCycle, useFocusTrap } from "./ui";
+import { bouncy, Button, Glyph, IconButton, Morph, Segmented, spring, useCycle, useFocusTrap } from "./ui";
 
 type Theme = "system" | "light" | "dark";
 const DEMO_LOGIN = "nova";
@@ -49,7 +49,9 @@ function migrate(c: Config | null, lang: Lang): Config {
     buttons: { ...base.buttons, ...c.buttons },
     support: { ...base.support, ...c.support },
     streak: { ...base.streak, ...c.streak },
+    wave: { ...base.wave, ...(c as any).wave },
     socials: { ...base.socials, ...c.socials },
+    quote: { ...base.quote, ...(c as any).quote },
     order: placeNew(c.order.filter((b) => BLOCKS.includes(b))),
   };
 }
@@ -205,6 +207,7 @@ export default function App() {
   const [sheet, setSheet] = useState<SheetId | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [dialog, setDialog] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [iconsTick, setIconsTick] = useState(0);
   const isDemo = config.login === DEMO_LOGIN;
   const [landing, setLanding] = useState(Boolean(from));
@@ -338,6 +341,7 @@ export default function App() {
     const on = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setDialog(false);
+        setPreviewOpen(false);
         setSheet(null);
       }
     };
@@ -346,7 +350,8 @@ export default function App() {
   }, []);
 
   const switchLang = () => {
-    const next: Lang = lang === "en" ? "ru" : "en";
+    const order: Lang[] = ["en", "ru", "ur"];
+    const next = order[(order.indexOf(lang) + 1) % order.length];
     setConfig((c) => retranslate(c, defaults(c.login, lang), defaults(c.login, next)));
     setLang(next);
   };
@@ -454,6 +459,7 @@ export default function App() {
             onClick={() => setTheme(theme === "system" ? (dark ? "light" : "dark") : theme === "dark" ? "light" : "system")}
           />
           {canInstall && <IconButton icon="install_desktop" title={t.install} onClick={promptInstall} />}
+          <Button kind="text" icon="visibility" title={t.openPreview} onClick={() => setPreviewOpen(true)}>{t.openPreview}</Button>
           <Button icon="download" onClick={download}>{t.download}</Button>
         </div>
       </header>
@@ -483,7 +489,7 @@ export default function App() {
               onReorder={(next: BlockId[]) => setConfig((c) => ({ ...c, order: [...next, ...c.order.filter((b) => c.hidden.includes(b))] }))}
             >
               {visible.map((id) => (
-                <Block key={id} id={id} t={t} active={sheet === id} onEdit={id === "wave" ? undefined : () => setSheet(id as SheetId)} onHide={() => hide(id)}>
+                <Block key={id} id={id} t={t} active={sheet === id} onEdit={() => setSheet(id as SheetId)} onHide={() => hide(id)}>
                   <BlockView id={id} config={deferred} data={data} src={src} size={(n) => width(n) * Math.min(1, k)} fill={(n) => width(n) * k} ratio={ratio} />
                 </Block>
               ))}
@@ -529,6 +535,10 @@ export default function App() {
             <SheetBody key={sheet} id={sheet} c={config} set={set} t={t} d={data} avatarSeed={avatarSeed} onReset={reset} onImage={fromImage} />
           </Sheet>
         )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {previewOpen && <PreviewDialog config={deferred} data={data} avatar={avatar} dark={dark} t={t} onClose={() => setPreviewOpen(false)} />}
       </AnimatePresence>
 
       <AnimatePresence>
@@ -685,6 +695,107 @@ function Sheet({ title, children, onClose, wide, t }: { title: string; children:
   );
 }
 
+const FRAME_SIZES: [number, string][] = [
+  [320, "iPhone SE (1st gen)"],
+  [360, "Compact Android"],
+  [375, "iPhone SE / 8"],
+  [390, "iPhone 12–14"],
+  [412, "Pixel 7"],
+  [430, "iPhone 14 Pro Max"],
+  [768, "iPad mini"],
+];
+
+function PreviewDialog({ config, data, avatar, dark, t, onClose }: { config: Config; data: Data; avatar: string | null; dark: boolean; t: Dict; onClose: () => void }) {
+  const trap = useFocusTrap();
+  const [viewport, setViewport] = useState<"desktop" | "mobile">("desktop");
+  const [size, setSize] = useState(390);
+  const [resizing, setResizing] = useState(false);
+  const stage = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ center: number; id: number } | null>(null);
+  const html = useMemo(() => buildPreviewPage(config, data, avatar, dark ? "dark" : "light"), [config, data, avatar, dark]);
+
+  const clamp = (w: number) => {
+    const max = Math.max(240, (stage.current?.clientWidth ?? 1200) - 32);
+    return Math.round(Math.max(240, Math.min(max, w)));
+  };
+
+  // The frame stays centered, so both edges resolve from the pointer distance to the centre.
+  const startResize = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    const box = e.currentTarget.parentElement?.getBoundingClientRect();
+    if (!box) return;
+    drag.current = { center: box.left + box.width / 2, id: e.pointerId };
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setResizing(true);
+    e.preventDefault();
+  };
+
+  const moveResize = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    setSize(clamp(2 * Math.abs(e.clientX - d.center)));
+  };
+
+  const endResize = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    if (!drag.current) return;
+    drag.current = null;
+    setResizing(false);
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+  };
+
+  const pickViewport = (v: "desktop" | "mobile") => {
+    setViewport(v);
+    if (v === "mobile") setSize((w) => clamp(w));
+  };
+
+  const handle = { onPointerDown: startResize, onPointerMove: moveResize, onPointerUp: endResize, onPointerCancel: endResize };
+  return (
+    <motion.div className="preview-scrim" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+      <motion.section
+        ref={trap}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t.openPreview}
+        className="preview-screen"
+        onClick={(e) => e.stopPropagation()}
+        initial={{ opacity: 0, scale: 0.98 }}
+        animate={{ opacity: 1, scale: 1 }}
+        exit={{ opacity: 0, scale: 0.98 }}
+        transition={spring}
+      >
+        <div className="preview-head">
+          <h2>{t.openPreview}</h2>
+          <Segmented value={viewport} onChange={pickViewport} options={[["desktop", t.desktop], ["mobile", t.mobile]]} />
+          <IconButton icon="close" title={t.close} onClick={onClose} />
+        </div>
+        {viewport === "mobile" && (
+          <div className="preview-bar">
+            <span className="preview-bar-label">{t.screenSize}</span>
+            <div className="preview-sizes">
+              {FRAME_SIZES.map(([w, name]) => (
+                <button key={w} type="button" className={`size-chip${size === w ? " on" : ""}`} title={name} onClick={() => setSize(w)}>
+                  {w}
+                </button>
+              ))}
+            </div>
+            <span className="preview-dim">{size} px</span>
+          </div>
+        )}
+        <div className={`preview-stage ${viewport}${resizing ? " resizing" : ""}`} ref={stage}>
+          <div className="preview-shell" style={viewport === "mobile" ? { width: size } : undefined}>
+            {viewport === "mobile" && (
+              <>
+                <button type="button" className="preview-handle left" aria-label={`${t.screenSize} −`} {...handle} />
+                <button type="button" className="preview-handle right" aria-label={`${t.screenSize} +`} {...handle} />
+              </>
+            )}
+            <iframe className="preview-frame" title={t.openPreview} srcDoc={html} sandbox="allow-scripts" />
+          </div>
+        </div>
+      </motion.section>
+    </motion.div>
+  );
+}
+
 type Phase = "choose" | "zip" | "code" | "confirm" | "work" | "done" | "error";
 
 function GetDialog({ t, config, data, avatar, onLogin, onClose, onCopied }: { t: Dict; config: Config; data: Data; avatar: string | null; onLogin: (l: string) => void; onClose: () => void; onCopied: () => void }) {
@@ -822,6 +933,8 @@ function GetDialog({ t, config, data, avatar, onLogin, onClose, onCopied }: { t:
         <Morph shape="flower" size={72} spin className="get-icon" />
         <h2>{t.doneTitle}</h2>
         <p>{t.doneText}</p>
+        <p><a href={`https://${login}.github.io/`} target="_blank" rel="noreferrer">Open your live website: {login}.github.io</a></p>
+        <p className="muted">The first deployment starts automatically after GitHub receives the files. It may take a few minutes.</p>
         <div className="dialog-actions center">
           <Button kind="tonal" icon="monitoring" href={`https://github.com/${login}/${login}/actions`}>{t.openActions}</Button>
           <Button icon="person" href={`https://github.com/${login}`}>{t.openProfile}</Button>

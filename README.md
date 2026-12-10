@@ -26,15 +26,16 @@ Generator of GitHub profile READMEs in the Material 3 Expressive style. The prof
 
 ## Features
 
-- Blocks: header, socials, about, tech stack, project cards, activity, streak, divider, link buttons, support.
-- Live preview with editing by click, drag to reorder, hiding blocks.
+- Blocks: header, socials, about, tech stack, project cards, activity, streak, divider, link buttons, support, **quote**. The divider has six styles: wave, zigzag, steps, arcs, dots and braid.
+- Live preview with editing by click, drag to reorder, hiding blocks. A full-screen preview opens the profile in a desktop or mobile frame, with device sizes and drag handles to resize it.
+- Exports a personal website next to the README: `index.html` and `assets/` with a GitHub Pages workflow, published at `USERNAME.github.io`.
 - Material 3 color palette built from one color, a custom color or an image. Seven palette styles, light and dark themes.
 - Eight Material 3 shapes for the avatar, project cards and social icons.
 - Typing animation for the subtitle and animations in every card. Animations can be turned off.
 - Icon search across Material Symbols and Simple Icons.
 - Adding a social or button opens a searchable platform picker with ready-made links: email, website, phone, GitHub, YouTube, Instagram, Telegram, Discord, TikTok, and more. Recently used platforms are shown first, and a bare `@handle` is turned into the full profile link.
-- Templates, a shareable link to a setup and a "make one like this" page for any profile built with the generator.
-- English and Russian interface.
+- Templates (including a new **Creative** preset with quote), a shareable link to a setup and a "make one like this" page for any profile built with the generator.
+- English, Russian and **Urdu** interface.
 - Installable app with offline support: a web manifest, an app icon and a service worker cache the app shell, a banner shows when the connection drops, and a notice offers a refresh when a new version ships.
 - SEO ready: Open Graph and Twitter cards with a social preview image, JSON-LD structured data, a canonical URL, `robots.txt` and `sitemap.xml`.
 - Keyboard and screen-reader friendly: a skip link, focus trapping in dialogs and labelled controls.
@@ -76,7 +77,9 @@ Generator of GitHub profile READMEs in the Material 3 Expressive style. The prof
 
 1. Open the [generator](https://am-abdulmueed.me/m3readme/) and enter a GitHub username.
 2. Set up the blocks and press **Download**.
-3. **Install to GitHub** signs in with a GitHub code, creates the profile repository and uploads the files.
+3. **Install to GitHub** signs in with a GitHub code, creates the profile repository and uploads the files. The upload includes `index.html` and a GitHub Pages workflow, which publishes the website automatically at `https://USERNAME.github.io/` after the first push.
+
+The **Download archive** also includes `index.html` and the Pages workflow. Extract the ZIP into the root of a repository named exactly like your GitHub username and push it to `main` (or `master`). If needed, set **Settings → Pages → Source → GitHub Actions**.
 
 
 Manual setup: **Download archive** gives a ZIP for a public repository named exactly like the username. All files from it are uploaded to that repository, including the `.github` and `.profile` folders.

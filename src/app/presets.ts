@@ -1,13 +1,14 @@
 import type { BlockId, Config } from "../render";
 
-const ALL: BlockId[] = ["hero", "socials", "about", "stack", "projects", "stats", "streak", "wave", "buttons", "support"];
+const ALL: BlockId[] = ["hero", "socials", "about", "stack", "projects", "stats", "streak", "wave", "buttons", "support", "quote"];
 
-export const PRESETS: Record<"full" | "minimal" | "showcase" | "numbers" | "supporter", BlockId[]> = {
+export const PRESETS: Record<"full" | "minimal" | "showcase" | "numbers" | "supporter" | "creative", BlockId[]> = {
   full: ALL,
   minimal: ["hero", "socials", "about", "wave"],
   showcase: ["hero", "socials", "projects", "stack", "wave", "buttons"],
   numbers: ["hero", "socials", "stats", "streak", "wave"],
   supporter: ["hero", "socials", "support", "buttons", "wave"],
+  creative: ["hero", "quote", "socials", "about", "stack", "wave", "buttons"],
 };
 
 export type PresetId = keyof typeof PRESETS;

@@ -1,7 +1,8 @@
-export type BlockId = "hero" | "about" | "stack" | "projects" | "stats" | "streak" | "socials" | "wave" | "buttons" | "support";
+export type BlockId = "hero" | "about" | "stack" | "projects" | "stats" | "streak" | "socials" | "wave" | "buttons" | "support" | "quote";
 export type ShapeName = "cookie" | "cookie12" | "clover" | "sunny" | "flower" | "pill" | "soft" | "gem" | "star" | "burst" | "daisy" | "blob" | "squircle" | "ripple";
 export type SchemeName = "tonalSpot" | "vibrant" | "expressive" | "fidelity" | "monochrome" | "neutral" | "rainbow";
-export type Lang = "en" | "ru";
+export type WaveStyle = "wave" | "zigzag" | "steps" | "arcs" | "dots" | "braid";
+export type Lang = "en" | "ru" | "ur";
 
 export interface Item {
   icon: string;
@@ -63,6 +64,7 @@ export interface Config {
     showLanguages: boolean;
   };
   streak: { title: string; current: string; longest: string; days: string };
+  wave: { style: WaveStyle };
   socials: {
     items: Social[];
     variant: "icon" | "chip";
@@ -72,6 +74,7 @@ export interface Config {
   };
   buttons: { items: LinkButton[]; card?: boolean };
   support: { title: string; items: LinkButton[] };
+  quote: { text: string; author: string; icon?: string };
 }
 
 export interface Repo {

@@ -1,4 +1,4 @@
-import { about, AUTO_ICONS, buttons, card, credit, hero, projectList, projectView, SITE_URL, socials, stack, stats, streak, support, wave } from "./blocks";
+import { about, AUTO_ICONS, buttons, card, credit, hero, projectList, projectView, quote, SITE_URL, socials, stack, stats, streak, support, wave } from "./blocks";
 import { esc } from "./kit";
 import { palette } from "./palette";
 import type { BlockId, Config, Data, Icons, Lang } from "./types";
@@ -7,41 +7,42 @@ export * from "./types";
 export { palette } from "./palette";
 export { REPO_URL, SITE_URL } from "./blocks";
 
-export const BLOCKS: BlockId[] = ["hero", "socials", "about", "stack", "projects", "stats", "streak", "wave", "buttons", "support"];
+export const BLOCKS: BlockId[] = ["hero", "socials", "about", "stack", "projects", "stats", "streak", "wave", "buttons", "support", "quote"];
 
 // Defaults
 export function defaults(login: string, lang: Lang): Config {
   const ru = lang === "ru";
+  const ur = lang === "ur";
   return {
     version: 1,
     login,
     seed: "#FF5CA8",
     seedFromAvatar: true,
-    scheme: "tonalSpot",
+    scheme: "monochrome",
     motion: true,
     iconFill: true,
     order: [...BLOCKS],
-    hidden: [],
+    hidden: ["quote"],
     hero: {
-      greeting: ru ? "Привет, я" : "Hi, I'm",
+      greeting: ur ? "السلام علیکم، میں ہوں" : ru ? "Привет, я" : "Hi, I'm",
       name: "",
-      subtitle: ru ? "Делаю интерфейсы и небольшие полезные утилиты." : "I build interfaces and small useful tools.",
+      subtitle: ur ? "میں انٹرفیس اور چھوٹے مفید ٹولز بناتا ہوں۔" : ru ? "Делаю интерфейсы и небольшие полезные утилиты." : "I build interfaces and small useful tools.",
       typing: true,
       chips: [
-        { icon: "location_on", label: ru ? "Земля" : "Earth" },
+        { icon: "location_on", label: ur ? "زمین" : ru ? "Земля" : "Earth" },
         { icon: "code", label: "TypeScript · Python" },
       ],
     },
     about: {
-      title: ru ? "Обо мне" : "About me",
+      title: ur ? "میرے بارے میں" : ru ? "Обо мне" : "About me",
       items: [
-        { icon: "person", label: ru ? "Разработчик и дизайнер" : "Developer and designer" },
-        { icon: "code", label: ru ? "В основном фронтенд" : "Mostly frontend" },
-        { icon: "palette", label: ru ? "Люблю Material Design" : "Into Material Design" },
+        { icon: "person", label: ur ? "ڈویلپر اور ڈیزائنر" : ru ? "Разработчик и дизайнер" : "Developer and designer" },
+        { icon: "code", label: ur ? "زیادہ تر فرنٹ اینڈ" : ru ? "В основном фронтенд" : "Mostly frontend" },
+        { icon: "palette", label: ur ? "Material Design پسند ہے" : ru ? "Люблю Material Design" : "Into Material Design" },
       ],
     },
     stack: {
-      title: ru ? "Стек" : "Tech stack",
+      title: ur ? "ٹیک اسٹیک" : ru ? "Стек" : "Tech stack",
       groups: [
         { title: "Main", items: [{ icon: "brand:typescript", label: "TypeScript" }, { icon: "brand:react", label: "React" }, { icon: "brand:python", label: "Python" }] },
         { title: "Tools", items: [{ icon: "brand:git", label: "Git" }, { icon: "brand:figma", label: "Figma" }, { icon: "brand:githubactions", label: "GitHub Actions" }] },
@@ -51,26 +52,27 @@ export function defaults(login: string, lang: Lang): Config {
       source: "pinned",
       repos: [],
       overrides: {},
-      empty: ru ? "Описания пока нет." : "No description yet.",
+      empty: ur ? "ابھی کوئی تفصیل نہیں۔" : ru ? "Описания пока нет." : "No description yet.",
       fork: "Fork",
     },
     stats: {
-      title: ru ? "Активность на GitHub" : "GitHub activity",
-      stars: ru ? "Звёзд получено" : "Stars earned",
-      contributions: ru ? "Вкладов за год" : "Contributions this year",
-      repos: ru ? "Публичных репо" : "Public repos",
-      followers: ru ? "Подписчиков" : "Followers",
-      calendar: ru ? "Последние 21 день" : "Last 21 days",
-      weekdays: ru ? "ВПВСЧПС" : "SMTWTFS",
-      languages: ru ? "Языки в моих репозиториях" : "Languages across my repositories",
+      title: ur ? "GitHub سرگرمی" : ru ? "Активность на GitHub" : "GitHub activity",
+      stars: ur ? "ستارے حاصل کیے" : ru ? "Звёзд получено" : "Stars earned",
+      contributions: ur ? "اس سال کے تعاون" : ru ? "Вкладов за год" : "Contributions this year",
+      repos: ur ? "عوامی ریپوز" : ru ? "Публичных репо" : "Public repos",
+      followers: ur ? "فالوورز" : ru ? "Подписчиков" : "Followers",
+      calendar: ur ? "آخری 21 دن" : ru ? "Последние 21 день" : "Last 21 days",
+      weekdays: ur ? "ا پ م ب ج ج ہ" : ru ? "ВПВСЧПС" : "SMTWTFS",
+      languages: ur ? "میرے ریپوزٹریز میں زبانیں" : ru ? "Языки в моих репозиториях" : "Languages across my repositories",
       showLanguages: true,
     },
     streak: {
-      title: ru ? "Серия" : "Streak",
-      current: ru ? "Текущая серия" : "Current streak",
-      longest: ru ? "Рекорд за год" : "Longest this year",
-      days: ru ? "дн." : "days",
+      title: ur ? "سلسلہ" : ru ? "Серия" : "Streak",
+      current: ur ? "موجودہ سلسلہ" : ru ? "Текущая серия" : "Current streak",
+      longest: ur ? "اس سال کا ریکارڈ" : ru ? "Рекорд за год" : "Longest this year",
+      days: ur ? "دن" : ru ? "дн." : "days",
     },
+    wave: { style: "wave" },
     socials: {
       items: [
         { icon: "brand:telegram", url: "https://t.me/" },
@@ -83,16 +85,21 @@ export function defaults(login: string, lang: Lang): Config {
     },
     buttons: {
       items: [
-        { icon: "language", label: ru ? "Мой сайт" : "My website", url: "https://example.com", style: "filled" },
-        { icon: "book_2", label: ru ? "Все репозитории" : "All repositories", url: "", style: "tonal" },
+        { icon: "language", label: ur ? "میری ویب سائٹ" : ru ? "Мой сайт" : "My website", url: "https://example.com", style: "filled" },
+        { icon: "book_2", label: ur ? "تمام ریپوزٹریز" : ru ? "Все репозитории" : "All repositories", url: "", style: "tonal" },
       ],
     },
     support: {
-      title: ru ? "Поддержать" : "Support me",
+      title: ur ? "سپورٹ کریں" : ru ? "Поддержать" : "Support me",
       items: [
         { icon: "brand:kofi", label: "Ko-fi", url: "https://ko-fi.com/", style: "filled" },
-        { icon: "brand:githubsponsors", label: ru ? "Спонсоры" : "Sponsors", url: "https://github.com/sponsors/", style: "tonal" },
+        { icon: "brand:githubsponsors", label: ur ? "اسپانسرز" : ru ? "Спонсоры" : "Sponsors", url: "https://github.com/sponsors/", style: "tonal" },
       ],
+    },
+    quote: {
+      text: ur ? "کوڈ لکھو، دنیا بدل دو۔" : ru ? "Пиши код — меняй мир." : "Write code, change the world.",
+      author: ur ? "— ایک ڈویلپر" : ru ? "— Разработчик" : "— A developer",
+      icon: "format_quote",
     },
   };
 }
@@ -130,6 +137,8 @@ export function usedIcons(c: Config, d: Data) {
   for (const x of c.socials.items) names.add(x.icon);
   names.add("volunteer_activism");
   for (const x of c.support.items) names.add(x.icon);
+  if (c.quote?.icon) names.add(c.quote.icon);
+  names.add("format_quote");
   names.add("local_fire_department");
   names.add("trophy");
   for (const o of Object.values(c.projects.overrides)) if (o.icon) names.add(o.icon);
@@ -180,6 +189,7 @@ export function render(c: Config, d: Data, all: Icons, avatar: string | null, th
     for (const [name, svg] of Object.entries(socials(ctx))) put(name, svg);
     for (const [name, svg] of Object.entries(buttons(ctx))) put(name, svg);
     put("support", support(ctx));
+    put("quote", quote(ctx));
     put("credit", credit(ctx));
     repos.forEach((r, n) => put(`project-${slug(r.name)}`, card(ctx, r, n)));
   }
@@ -231,7 +241,57 @@ export function readme(c: Config, d: Data, files: Record<string, string>) {
       parts.push(linkRow(files, "button", links, "auto", "&nbsp;&nbsp;"));
     }
     if (id === "support" && c.support.items.length) parts.push(pic("support", c.support.title));
+    if (id === "quote" && c.quote.text) parts.push(pic("quote", c.quote.text));
   }
   parts.push(`<a href="${SITE_URL}?from=${encodeURIComponent(c.login)}">${pic("credit", "Designed by M3Readme", "auto")}</a>`);
   return '<div align="center">\n\n' + parts.join("\n\n") + "\n\n</div>\n";
+}
+
+function websitePic(name: string, alt: string, className = "profile-art", style = "") {
+  const attr = style ? ` style="${style}"` : "";
+  return `<picture class="${className}"${attr}><source media="(prefers-color-scheme: dark)" srcset="assets/${name}-dark.svg"><img src="assets/${name}-light.svg" alt="${esc(alt)}"></picture>`;
+}
+
+export function websiteMarkup(c: Config, d: Data, files: Record<string, string>) {
+  const parts: string[] = [];
+  const fraction = (name: string) => Number(/width="([\d.]+)"/.exec(files[`assets/${name}-light.svg`] ?? "")?.[1] ?? 0) / 840;
+  const row = (prefix: string, links: { url: string; alt: string }[]) => {
+    const images: string[] = [];
+    const hasCard = !!files[`assets/${prefix}-l-light.svg`];
+    const width = (name: string) => `width:${(fraction(name) * 100).toFixed(3)}%`;
+    if (hasCard) images.push(websitePic(`${prefix}-l`, "", "row-art", width(`${prefix}-l`)));
+    images.push(...links.map((link, i) => `<a class="row-link" style="${width(`${prefix}-${i + 1}`)}" href="${esc(link.url)}" target="_blank" rel="noreferrer">${websitePic(`${prefix}-${i + 1}`, link.alt, "row-art")}</a>`));
+    if (hasCard) {
+      images.push(websitePic(`${prefix}-r`, "", "row-art", width(`${prefix}-r`)));
+    }
+    return `<div class="profile-row${hasCard ? " row-card" : ""}">${images.join("")}</div>`;
+  };
+
+  for (const id of c.order) {
+    if (c.hidden.includes(id)) continue;
+    if (id === "hero" || id === "about" || id === "stack" || id === "stats" || id === "wave" || id === "streak") {
+      parts.push(`<section class="profile-block">${websitePic(id, id === "hero" ? `${c.hero.greeting} ${c.hero.name || c.login}` : id)}</section>`);
+    }
+    if (id === "socials" && c.socials.items.length) {
+      parts.push(`<section class="profile-block">${row("social", c.socials.items.map((item) => ({ url: item.url, alt: item.icon.replace("brand:", "") })))}</section>`);
+    }
+    if (id === "projects") {
+      const cards = projectList(c, d);
+      if (cards.length) {
+        parts.push(`<section class="profile-block project-grid">${cards.map((repo) => `<a class="project-link" href="${esc(repo.url)}" target="_blank" rel="noreferrer">${websitePic(`project-${slug(repo.name)}`, repo.name)}</a>`).join("")}</section>`);
+      }
+    }
+    if (id === "buttons" && c.buttons.items.length) {
+      parts.push(`<section class="profile-block">${row("button", c.buttons.items.map((item) => ({ url: buttonUrl(c, item.url), alt: item.label })))}</section>`);
+    }
+    if (id === "support" && c.support.items.length) {
+      parts.push(`<section class="profile-block">${websitePic("support", c.support.title)}</section>`);
+    }
+    if (id === "quote" && c.quote.text) {
+      parts.push(`<section class="profile-block">${websitePic("quote", c.quote.text)}</section>`);
+    }
+  }
+
+  parts.push(`<div class="profile-credit"><a href="${SITE_URL}?from=${encodeURIComponent(c.login)}" target="_blank" rel="noreferrer">${websitePic("credit", "Designed by M3Readme")}</a></div>`);
+  return parts.join("\n");
 }

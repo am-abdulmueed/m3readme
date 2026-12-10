@@ -1,12 +1,12 @@
 import { AnimatePresence, motion, Reorder, useDragControls } from "motion/react";
 import { useState } from "react";
-import { projectList, projectView } from "../render/blocks";
-import type { Config, Data, Repo, SchemeName } from "../render";
+import { projectList, projectView, waveShape } from "../render/blocks";
+import type { Config, Data, Repo, SchemeName, WaveStyle } from "../render";
 import type { Dict } from "./i18n";
 import { activePreset, applyPreset, PRESETS, type PresetId } from "./presets";
 import { bouncy, Button, expandSocialUrl, Field, Glyph, IconButton, IconSelect, ItemList, PlatformPicker, Section, Segmented, ShapePicker, spring, Switch } from "./ui";
 
-export type SheetId = "hero" | "about" | "stack" | "projects" | "stats" | "streak" | "socials" | "buttons" | "support" | "style";
+export type SheetId = "hero" | "about" | "stack" | "projects" | "stats" | "streak" | "socials" | "buttons" | "support" | "quote" | "wave" | "style";
 
 interface Props {
   c: Config;
@@ -231,46 +231,46 @@ function Socials({ c, set, t }: Props) {
   const [picking, setPicking] = useState(false);
   return (
     <>
-    <Section title={t.socialView}>
-      <Segmented value={st.variant} onChange={(variant) => up({ variant })} options={[["icon", t.socialIcons], ["chip", t.socialChips]]} />
-      <Switch label={t.cardBg} value={!!st.card} onChange={(card) => up({ card })} />
-      <div className="chips-wrap">
-        {(Object.keys(t.socialFills) as Config["socials"]["fill"][]).map((f) => (
-          <motion.button key={f} type="button" layout className={`filter-chip${st.fill === f ? " on" : ""}`} onClick={() => up({ fill: f })} whileTap={{ scale: 0.92 }} transition={bouncy}>
-            {st.fill === f && <Glyph name="check" size={18} />}
-            {t.socialFills[f]}
-          </motion.button>
-        ))}
-      </div>
-    </Section>
-    <Section title={t.shape}>
-      {st.variant === "icon" ? (
-        <ShapePicker value={st.shape} onChange={(shape) => up({ shape })} allowAuto autoLabel={t.mix} />
-      ) : (
-        <Segmented value={st.shape === "soft" ? "soft" : "pill"} onChange={(v) => up({ shape: v === "soft" ? "soft" : undefined })} options={[["pill", t.rounded], ["soft", t.squarish]]} />
-      )}
-    </Section>
-    <Section title={t.socialUrl}>
-      <ItemList
-        items={items}
-        onChange={(v) => up({ items: v.map((i) => ({ icon: i.icon, url: i.label })) })}
-        t={t}
-        max={8}
-        prefer="brands"
-        fresh={{ icon: "brand:github", label: "https://" }}
-        onAdd={() => setPicking(true)}
-        expand={expandSocialUrl}
-      />
-    </Section>
-    <AnimatePresence>
-      {picking && (
-        <PlatformPicker
+      <Section title={t.socialView}>
+        <Segmented value={st.variant} onChange={(variant) => up({ variant })} options={[["icon", t.socialIcons], ["chip", t.socialChips]]} />
+        <Switch label={t.cardBg} value={!!st.card} onChange={(card) => up({ card })} />
+        <div className="chips-wrap">
+          {(Object.keys(t.socialFills) as Config["socials"]["fill"][]).map((f) => (
+            <motion.button key={f} type="button" layout className={`filter-chip${st.fill === f ? " on" : ""}`} onClick={() => up({ fill: f })} whileTap={{ scale: 0.92 }} transition={bouncy}>
+              {st.fill === f && <Glyph name="check" size={18} />}
+              {t.socialFills[f]}
+            </motion.button>
+          ))}
+        </div>
+      </Section>
+      <Section title={t.shape}>
+        {st.variant === "icon" ? (
+          <ShapePicker value={st.shape} onChange={(shape) => up({ shape })} allowAuto autoLabel={t.mix} />
+        ) : (
+          <Segmented value={st.shape === "soft" ? "soft" : "pill"} onChange={(v) => up({ shape: v === "soft" ? "soft" : undefined })} options={[["pill", t.rounded], ["soft", t.squarish]]} />
+        )}
+      </Section>
+      <Section title={t.socialUrl}>
+        <ItemList
+          items={items}
+          onChange={(v) => up({ items: v.map((i) => ({ icon: i.icon, url: i.label })) })}
           t={t}
-          onClose={() => setPicking(false)}
-          onPick={(p) => { setPicking(false); set((c) => ({ ...c, socials: { ...c.socials, items: [...c.socials.items, { icon: p.icon, url: p.url }] } })); }}
+          max={8}
+          prefer="brands"
+          fresh={{ icon: "brand:github", label: "https://" }}
+          onAdd={() => setPicking(true)}
+          expand={expandSocialUrl}
         />
-      )}
-    </AnimatePresence>
+      </Section>
+      <AnimatePresence>
+        {picking && (
+          <PlatformPicker
+            t={t}
+            onClose={() => setPicking(false)}
+            onPick={(p) => { setPicking(false); set((c) => ({ ...c, socials: { ...c.socials, items: [...c.socials.items, { icon: p.icon, url: p.url }] } })); }}
+          />
+        )}
+      </AnimatePresence>
     </>
   );
 }
@@ -361,6 +361,41 @@ function Support({ c, set, t }: Props) {
   );
 }
 
+// Quote
+function Quote({ c, set, t }: Props) {
+  return (
+    <Section>
+      <Field label={t.quoteText || "Quote text"} value={c.quote?.text || ""} onChange={(text) => set((c) => ({ ...c, quote: { ...c.quote, text } }))} maxLength={120} />
+      <Field label={t.quoteAuthor || "Author"} value={c.quote?.author || ""} onChange={(author) => set((c) => ({ ...c, quote: { ...c.quote, author } }))} maxLength={40} />
+      <IconSelect value={c.quote?.icon || "format_quote"} onChange={(icon) => set((c) => ({ ...c, quote: { ...c.quote, icon } }))} t={t} />
+    </Section>
+  );
+}
+
+// Wave
+function Wave({ c, set, t }: Props) {
+  const style = c.wave?.style ?? "wave";
+  return (
+    <Section title={t.waveStyle}>
+      <div className="wave-samples">
+        {(Object.keys(t.waves) as WaveStyle[]).map((s) => {
+          const shape = waveShape(s, 160, 24);
+          return (
+            <motion.button key={s} type="button" className={`wave-sample${style === s ? " on" : ""}`} onClick={() => set((c) => ({ ...c, wave: { style: s } }))} whileTap={{ scale: 0.94 }} transition={bouncy} title={t.waves[s]}>
+              <svg className="wave-sample-preview" viewBox="0 0 160 24" aria-hidden="true">
+                {shape.d.map((d, i) => (
+                  <path key={i} d={d} fill="none" stroke="currentColor" strokeWidth={shape.width} strokeLinecap="round" strokeDasharray={shape.dash || undefined} />
+                ))}
+              </svg>
+              <span>{t.waves[s]}</span>
+            </motion.button>
+          );
+        })}
+      </div>
+    </Section>
+  );
+}
+
 // Style
 export const SEEDS = ["#FF5CA8", "#B36CFF", "#5C7CFF", "#2BB3C0", "#3DAA6B", "#C9A800", "#FF8A3D", "#E5484D", "#00A6A6", "#7C4DFF", "#FF3D71", "#4C6FFF"];
 
@@ -435,7 +470,9 @@ export function SheetBody({ id, ...p }: Props & { id: SheetId; avatarSeed: strin
   if (id === "stats") return <Stats {...p} />;
   if (id === "buttons") return <Buttons {...p} />;
   if (id === "support") return <Support {...p} />;
+  if (id === "quote") return <Quote {...p} />;
   if (id === "streak") return <Streak {...p} />;
   if (id === "socials") return <Socials {...p} />;
+  if (id === "wave") return <Wave {...p} />;
   return <Style {...p} />;
 }

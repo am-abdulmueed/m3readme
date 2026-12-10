@@ -1,5 +1,5 @@
 import { autoShape, chip, esc, fit, icon, mix, pop, shape, svg, textWidth, txt, wrap } from "./kit";
-import type { Config, Data, Icons, LinkButton, Palette, Repo, ShapeName, Social } from "./types";
+import type { Config, Data, Icons, LinkButton, Palette, Repo, ShapeName, Social, WaveStyle } from "./types";
 
 export const W = 840;
 export const CARD_SHAPES: ShapeName[] = ["cookie", "clover", "sunny", "flower"];
@@ -512,15 +512,64 @@ export function support(ctx: Ctx) {
   return svg(W, 180, b.join(""), s.title, c.motion);
 }
 
+// Quote
+export function quote(ctx: Ctx) {
+  const { c, p, i } = ctx;
+  const q = c.quote;
+  const h = 160;
+  const b: string[] = [];
+  b.push(`<rect width="${W}" height="${h}" rx="32" fill="${p.surfaceContainerLow}"/>`);
+  // Decorative quote mark
+  b.push(`<path class="pop" style="animation-delay:0.05s" d="${shape("cookie", 60, 50, 28)}" fill="${p.primaryContainer}"/>`);
+  b.push(pop(icon(i, q.icon || "format_quote", 46, 36, 28, p.onPrimaryContainer), 0.1));
+  // Quote text
+  const lines = wrap(q.text, 22, W - 140, 500, 3);
+  lines.forEach((line, n) => {
+    b.push(txt(100, 48 + n * 30, line, 22, p.onSurface, { weight: 500, cls: "up", delay: 0.15 + n * 0.08 }));
+  });
+  // Author
+  if (q.author) {
+    b.push(txt(100, 48 + lines.length * 30 + 18, q.author, 16, p.onSurfaceVariant, { weight: 500, cls: "up", delay: 0.4 }));
+  }
+  return svg(W, h, b.join(""), "Quote", c.motion);
+}
+
+export const WAVE_STYLES: WaveStyle[] = ["wave", "zigzag", "steps", "arcs", "dots", "braid"];
+
+// Divider patterns share a 48px period so the slide animation loops seamlessly.
+export function waveShape(style: WaveStyle, w: number, h: number) {
+  const mid = h / 2;
+  const amp = Math.max(2, h / 2 - 2.5);
+  const P = 48;
+  const line = (fn: (ph: number) => number) => {
+    const pts: string[] = [];
+    for (let x = 0; x <= w; x += 4) {
+      const ph = (x % P) / P;
+      pts.push(`${x} ${(mid + fn(ph)).toFixed(1)}`);
+    }
+    return `M${pts.join(" L")}`;
+  };
+  if (style === "zigzag") return { d: [line((ph) => amp * (ph < 0.5 ? 4 * ph - 1 : 3 - 4 * ph))], width: 5, dash: "" };
+  if (style === "steps") return { d: [line((ph) => amp * (1 - (2 * Math.floor(ph * 4)) / 3))], width: 5, dash: "" };
+  if (style === "dots") return { d: [`M0 ${mid.toFixed(1)} L${w} ${mid.toFixed(1)}`], width: 5, dash: "0 12" };
+  if (style === "braid") return { d: [line((ph) => amp * Math.sin(2 * Math.PI * ph)), line((ph) => -amp * Math.sin(2 * Math.PI * ph))], width: 4, dash: "" };
+  if (style === "arcs") {
+    const r = 12;
+    const base = mid + r / 2;
+    let d = `M0 ${base.toFixed(1)}`;
+    for (let x = 0; x < w; x += 2 * r) d += ` A${r} ${r} 0 0 1 ${x + 2 * r} ${base.toFixed(1)}`;
+    return { d: [d], width: 4, dash: "" };
+  }
+  return { d: [line((ph) => amp * Math.sin(2 * Math.PI * ph))], width: 5, dash: "" };
+}
+
 export function wave({ c, p }: Ctx) {
   const h = 28;
-  const amp = 5;
-  const length = 48;
-  const pts: string[] = [];
-  for (let x = 0; x <= W + length * 2; x += 4) pts.push(`${x} ${(h / 2 + amp * Math.sin((2 * Math.PI * x) / length)).toFixed(1)}`);
-  const body =
-    `<clipPath id="w"><rect x="0" y="0" width="${W}" height="${h}"/></clipPath><g clip-path="url(#w)">` +
-    `<path class="wave" d="M${pts.join(" L")}" fill="none" stroke="${p.primary}" stroke-width="5" stroke-linecap="round"/></g>`;
+  const shape = waveShape(c.wave?.style ?? "wave", W + 96, h);
+  const paths = shape.d
+    .map((d) => `<path class="wave" d="${d}" fill="none" stroke="${p.primary}" stroke-width="${shape.width}" stroke-linecap="round"${shape.dash ? ` stroke-dasharray="${shape.dash}"` : ""}/>`)
+    .join("");
+  const body = `<clipPath id="w"><rect x="0" y="0" width="${W}" height="${h}"/></clipPath><g clip-path="url(#w)">${paths}</g>`;
   return svg(W, h, body, "divider", c.motion);
 }
 
