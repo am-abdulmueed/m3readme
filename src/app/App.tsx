@@ -1,14 +1,14 @@
 import { hexFromArgb, sourceColorFromImage } from "@material/material-color-utilities";
 import { AnimatePresence, motion, Reorder, useDragControls } from "motion/react";
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { projectList } from "../render/blocks";
 import { deflateSync, inflateSync, strFromU8, strToU8 } from "fflate";
-import { BLOCKS, defaults, palette, render, REPO_URL, SITE_URL, slug, usedIcons, type BlockId, type Config, type Data, type Lang, type ShapeName } from "../render";
-import { buildPreviewPage, buildZip, DEMO, hasIcon, LoadError, loadAllIcons, loadProfile, profileFiles, store } from "./data";
+import { BLOCKS, defaults, palette, readme, render, REPO_URL, siteFiles, siteOf, SITE_URL, slug, stripRisky, usedIcons, type BlockId, type Config, type Data, type ShapeName } from "../render";
+import { buildZip, DEMO, hasIcon, LoadError, loadAllIcons, loadProfile, profileFiles, store, withBlog } from "./data";
 import { existingReadme, install, InstallError, requestCode, waitForToken, whoami, type DeviceCode } from "./install";
 import { SheetBody, type SheetId } from "./editors";
 import { DICTS, type Dict } from "./i18n";
-import { bouncy, Button, Glyph, IconButton, Morph, Segmented, spring, useCycle, useFocusTrap } from "./ui";
+import { bouncy, Button, Glyph, IconButton, Morph, spring, useCycle, useFocusTrap } from "./ui";
 
 type Theme = "system" | "light" | "dark";
 const DEMO_LOGIN = "nova";
@@ -30,13 +30,8 @@ function write(key: string, v: unknown) {
   } catch {}
 }
 
-function initialLang(): Lang {
-  const saved = read<Lang | null>("ep:lang", null);
-  return saved ?? "en";
-}
-
-function migrate(c: Config | null, lang: Lang): Config {
-  const base = defaults(DEMO_LOGIN, lang);
+function migrate(c: Config | null): Config {
+  const base = defaults(DEMO_LOGIN);
   if (!c || c.version !== 1) return base;
   return {
     ...base,
@@ -49,9 +44,10 @@ function migrate(c: Config | null, lang: Lang): Config {
     buttons: { ...base.buttons, ...c.buttons },
     support: { ...base.support, ...c.support },
     streak: { ...base.streak, ...c.streak },
-    wave: { ...base.wave, ...(c as any).wave },
+    wave: { ...base.wave, ...c.wave },
     socials: { ...base.socials, ...c.socials },
-    quote: { ...base.quote, ...(c as any).quote },
+    quote: { ...base.quote, ...c.quote },
+    site: c.site ? siteOf(c) : { ...siteOf({}), enabled: false },
     order: placeNew(c.order.filter((b) => BLOCKS.includes(b))),
   };
 }
@@ -64,20 +60,6 @@ function placeNew(order: BlockId[]) {
     out.splice(prev ? out.indexOf(prev) + 1 : 0, 0, b);
   });
   return out;
-}
-
-function retranslate<T>(value: T, from: unknown, to: unknown): T {
-  if (typeof value === "string") return (value === from && typeof to === "string" ? to : value) as T;
-  if (Array.isArray(value)) {
-    if (!Array.isArray(from) || !Array.isArray(to) || from.length !== value.length || to.length !== value.length) return value;
-    return value.map((v, i) => retranslate(v, from[i], to[i])) as T;
-  }
-  if (value && typeof value === "object" && from && to && typeof from === "object" && typeof to === "object") {
-    const out: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(value)) out[k] = retranslate(v, (from as any)[k], (to as any)[k]);
-    return out as T;
-  }
-  return value;
 }
 
 // Share
@@ -99,11 +81,12 @@ function decode(s: string): Config | null {
 
 function sharedFromHash() {
   const m = /[#&]c=([^&]+)/.exec(location.hash);
-  return m ? decode(m[1]) : null;
+  const shared = m ? decode(m[1]) : null;
+  return shared ? stripRisky(shared) : null;
 }
 
-function remixFrom(theirs: Config, lang: Lang, login: string): Config {
-  const base = defaults(login, lang);
+function remixFrom(theirs: Config, login: string): Config {
+  const base = defaults(login);
   return {
     ...base,
     seed: theirs.seed ?? base.seed,
@@ -134,6 +117,36 @@ function useBlobUrls(files: Record<string, string>) {
     }
     return out;
   }, [files]);
+}
+
+function sitePreviewBlob(c: Config, d: Data, svg: Record<string, string>, theme: "light" | "dark") {
+  if (!siteOf(c).enabled) return null;
+  const made: string[] = [];
+  const make = (content: string, type: string) => {
+    const url = URL.createObjectURL(new Blob([content], { type }));
+    made.push(url);
+    return url;
+  };
+  const assets: Record<string, string> = {};
+  for (const [path, content] of Object.entries(svg)) assets[path] = make(content, "image/svg+xml");
+  // Relative README image paths do not resolve inside a blob iframe, so point them to the rendered SVGs.
+  const rewrite = (html: string) =>
+    html.replace(/assets\/[A-Za-z0-9_.-]+-(?:light|dark)\.svg/g, (ref) => {
+      const base = ref.slice("assets/".length, -4).replace(/-(light|dark)$/, "");
+      return assets[`assets/${base}-${theme}.svg`] ?? ref;
+    });
+  const site = siteFiles({ c, d, icons: store, readme: readme(c, d, svg) });
+  const pages = Object.fromEntries(Object.entries(site).filter(([n]) => n.endsWith(".html")).map(([n, h]) => [n, rewrite(h)]));
+  if (!pages["index.html"]) {
+    for (const url of made) URL.revokeObjectURL(url);
+    return null;
+  }
+  const map = JSON.stringify(pages).replace(/</g, "\\u003c");
+  const router = `<script>(function(){var P=${map};document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;var h=a.getAttribute("href");if(!P[h])return;e.preventDefault();try{var doc=new DOMParser().parseFromString(P[h],"text/html"),m=doc.getElementById("main"),cur=document.getElementById("main");if(m&&cur){cur.replaceWith(m);window.scrollTo(0,0);}var ti=doc.querySelector("title");if(ti)document.title=ti.textContent;}catch(err){}})})();</script>`;
+  const html = pages["index.html"]
+    .replace("</head>", `<script>document.documentElement.setAttribute("data-theme","${theme}")</script></head>`)
+    .replace("</body>", router + "</body>");
+  return { url: make(html, "text/html"), made };
 }
 
 function useDark(theme: Theme) {
@@ -190,11 +203,10 @@ const kebab = (s: string) => s.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase());
 
 // App
 export default function App() {
-  const [lang, setLang] = useState<Lang>(initialLang);
-  const t = DICTS[lang];
+  const t = DICTS.en;
   const [shared] = useState(sharedFromHash);
   const [from] = useState(() => new URLSearchParams(location.search).get("from"));
-  const [config, setConfig] = useState<Config>(() => migrate(shared ?? read<Config | null>("ep:config", null), lang));
+  const [config, setConfig] = useState<Config>(() => migrate(shared ?? read<Config | null>("ep:config", null)));
   const [theme, setTheme] = useState<Theme>(() => read<Theme>("ep:theme", "system"));
   const dark = useDark(theme);
   const wide = useWide();
@@ -205,9 +217,9 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [input, setInput] = useState(config.login === DEMO_LOGIN ? "" : config.login);
   const [sheet, setSheet] = useState<SheetId | null>(null);
+  const [preview, setPreview] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [dialog, setDialog] = useState(false);
-  const [previewOpen, setPreviewOpen] = useState(false);
   const [iconsTick, setIconsTick] = useState(0);
   const isDemo = config.login === DEMO_LOGIN;
   const [landing, setLanding] = useState(Boolean(from));
@@ -220,10 +232,6 @@ export default function App() {
 
   useEffect(() => write("ep:config", config), [config]);
   useEffect(() => write("ep:theme", theme), [theme]);
-  useEffect(() => {
-    write("ep:lang", lang);
-    document.documentElement.lang = lang;
-  }, [lang]);
 
   useEffect(() => {
     if (!toast) return;
@@ -274,7 +282,7 @@ export default function App() {
         setConfig((c) => ({ ...c, login: name }));
       } catch (e) {
         if (e instanceof LoadError && e.message === "limit" && e.reset) {
-          setToast(t.limitAt.replace("{time}", e.reset.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" })));
+          setToast(t.limitAt.replace("{time}", e.reset.toLocaleTimeString("en", { hour: "2-digit", minute: "2-digit" })));
         } else setToast(e instanceof LoadError ? t[e.message as "limit" | "notFound" | "failed"] : t.failed);
       } finally {
         setLoading(false);
@@ -341,20 +349,13 @@ export default function App() {
     const on = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setDialog(false);
-        setPreviewOpen(false);
         setSheet(null);
+        setPreview(false);
       }
     };
     addEventListener("keydown", on);
     return () => removeEventListener("keydown", on);
   }, []);
-
-  const switchLang = () => {
-    const order: Lang[] = ["en", "ru", "ur"];
-    const next = order[(order.indexOf(lang) + 1) % order.length];
-    setConfig((c) => retranslate(c, defaults(c.login, lang), defaults(c.login, next)));
-    setLang(next);
-  };
 
   const deferred = useDeferredValue(config);
   const files = useMemo(() => render(deferred, data, store, avatar, [dark ? "dark" : "light"]), [deferred, data, avatar, dark, iconsTick]);
@@ -392,7 +393,7 @@ export default function App() {
 
   const reset = () => {
     if (!confirm(t.resetConfirm)) return;
-    setConfig(defaults(config.login, lang));
+    setConfig(defaults(config.login));
   };
 
   const shiftForSheet = wide && sheet ? 440 : 0;
@@ -405,12 +406,11 @@ export default function App() {
           login={from}
           t={t}
           dark={dark}
-          lang={lang}
           onRemix={(theirs) => {
-            leaveLanding(remixFrom(theirs, lang, DEMO_LOGIN));
+            leaveLanding(remixFrom(theirs, DEMO_LOGIN));
             setToast(t.remixed);
           }}
-          onScratch={() => leaveLanding(defaults(DEMO_LOGIN, lang))}
+          onScratch={() => leaveLanding(defaults(DEMO_LOGIN))}
         />
         <Notices t={t} toast={toast} offline={offline} update={update} />
       </div>
@@ -446,20 +446,14 @@ export default function App() {
         <div className="actions">
           <IconButton icon="share" title={t.share} onClick={share} />
           <IconButton icon="palette" title={t.style} onClick={() => setSheet(sheet === "style" ? null : "style")} active={sheet === "style"} />
-          <motion.button type="button" className="lang-btn" onClick={switchLang} whileTap={{ scale: 0.85 }} transition={bouncy} title={t.language}>
-            <AnimatePresence mode="popLayout" initial={false}>
-              <motion.span key={lang} initial={{ y: 14, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -14, opacity: 0 }} transition={spring}>
-                {lang.toUpperCase()}
-              </motion.span>
-            </AnimatePresence>
-          </motion.button>
+          <IconButton icon="language" title={t.site} onClick={() => setSheet(sheet === "site" ? null : "site")} active={sheet === "site"} />
+          <IconButton icon="desktop_windows" title={t.previewBtn} onClick={() => setPreview(true)} active={preview} />
           <IconButton
             icon={theme === "dark" ? "dark_mode" : theme === "light" ? "light_mode" : "contrast"}
             title={`${t.theme}: ${t[theme]}`}
             onClick={() => setTheme(theme === "system" ? (dark ? "light" : "dark") : theme === "dark" ? "light" : "system")}
           />
           {canInstall && <IconButton icon="install_desktop" title={t.install} onClick={promptInstall} />}
-          <Button kind="text" icon="visibility" title={t.openPreview} onClick={() => setPreviewOpen(true)}>{t.openPreview}</Button>
           <Button icon="download" onClick={download}>{t.download}</Button>
         </div>
       </header>
@@ -531,14 +525,10 @@ export default function App() {
 
       <AnimatePresence>
         {sheet && (
-          <Sheet key="sheet" wide={wide} title={sheet === "style" ? t.style : t.blocks[sheet]} onClose={() => setSheet(null)} t={t}>
+          <Sheet key="sheet" wide={wide} title={sheet === "style" ? t.style : sheet === "site" ? t.site : t.blocks[sheet]} onClose={() => setSheet(null)} t={t}>
             <SheetBody key={sheet} id={sheet} c={config} set={set} t={t} d={data} avatarSeed={avatarSeed} onReset={reset} onImage={fromImage} />
           </Sheet>
         )}
-      </AnimatePresence>
-
-      <AnimatePresence>
-        {previewOpen && <PreviewDialog config={deferred} data={data} avatar={avatar} dark={dark} t={t} onClose={() => setPreviewOpen(false)} />}
       </AnimatePresence>
 
       <AnimatePresence>
@@ -553,6 +543,10 @@ export default function App() {
             onCopied={() => setToast(t.codeCopied)}
           />
         )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {preview && <SitePreview key="preview" c={config} d={data} svg={files} theme={dark ? "dark" : "light"} t={t} onClose={() => setPreview(false)} />}
       </AnimatePresence>
 
       <Notices t={t} toast={toast} offline={offline} update={update} />
@@ -695,103 +689,34 @@ function Sheet({ title, children, onClose, wide, t }: { title: string; children:
   );
 }
 
-const FRAME_SIZES: [number, string][] = [
-  [320, "iPhone SE (1st gen)"],
-  [360, "Compact Android"],
-  [375, "iPhone SE / 8"],
-  [390, "iPhone 12–14"],
-  [412, "Pixel 7"],
-  [430, "iPhone 14 Pro Max"],
-  [768, "iPad mini"],
-];
-
-function PreviewDialog({ config, data, avatar, dark, t, onClose }: { config: Config; data: Data; avatar: string | null; dark: boolean; t: Dict; onClose: () => void }) {
+function SitePreview({ c, d, svg, theme, onClose, t }: { c: Config; d: Data; svg: Record<string, string>; theme: "light" | "dark"; onClose: () => void; t: Dict }) {
   const trap = useFocusTrap();
-  const [viewport, setViewport] = useState<"desktop" | "mobile">("desktop");
-  const [size, setSize] = useState(390);
-  const [resizing, setResizing] = useState(false);
-  const stage = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ center: number; id: number } | null>(null);
-  const html = useMemo(() => buildPreviewPage(config, data, avatar, dark ? "dark" : "light"), [config, data, avatar, dark]);
-
-  const clamp = (w: number) => {
-    const max = Math.max(240, (stage.current?.clientWidth ?? 1200) - 32);
-    return Math.round(Math.max(240, Math.min(max, w)));
-  };
-
-  // The frame stays centered, so both edges resolve from the pointer distance to the centre.
-  const startResize = (e: ReactPointerEvent<HTMLButtonElement>) => {
-    const box = e.currentTarget.parentElement?.getBoundingClientRect();
-    if (!box) return;
-    drag.current = { center: box.left + box.width / 2, id: e.pointerId };
-    e.currentTarget.setPointerCapture(e.pointerId);
-    setResizing(true);
-    e.preventDefault();
-  };
-
-  const moveResize = (e: ReactPointerEvent<HTMLButtonElement>) => {
-    const d = drag.current;
-    if (!d || d.id !== e.pointerId) return;
-    setSize(clamp(2 * Math.abs(e.clientX - d.center)));
-  };
-
-  const endResize = (e: ReactPointerEvent<HTMLButtonElement>) => {
-    if (!drag.current) return;
-    drag.current = null;
-    setResizing(false);
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
-  };
-
-  const pickViewport = (v: "desktop" | "mobile") => {
-    setViewport(v);
-    if (v === "mobile") setSize((w) => clamp(w));
-  };
-
-  const handle = { onPointerDown: startResize, onPointerMove: moveResize, onPointerUp: endResize, onPointerCancel: endResize };
+  const [mode, setMode] = useState<"desktop" | "mobile">("desktop");
+  const [blog, setBlog] = useState<Data>(d);
+  useEffect(() => {
+    let live = true;
+    withBlog(c, d).then((next) => { if (live && next !== d) setBlog(next); }).catch(() => {});
+    return () => { live = false; };
+  }, [c, d]);
+  const blob = useMemo(() => sitePreviewBlob(c, blog, svg, theme), [c, blog, svg, theme]);
+  useEffect(() => () => { for (const u of blob?.made ?? []) URL.revokeObjectURL(u); }, [blob]);
+  const url = blob?.url ?? null;
   return (
-    <motion.div className="preview-scrim" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-      <motion.section
-        ref={trap}
-        role="dialog"
-        aria-modal="true"
-        aria-label={t.openPreview}
-        className="preview-screen"
-        onClick={(e) => e.stopPropagation()}
-        initial={{ opacity: 0, scale: 0.98 }}
-        animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, scale: 0.98 }}
-        transition={spring}
-      >
+    <motion.div className="scrim preview-scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
+      <motion.div ref={trap} role="dialog" aria-modal="true" aria-label={t.previewTitle} className="preview" initial={{ opacity: 0, scale: 0.96, y: 24 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97, y: 12 }} transition={spring} onClick={(e) => e.stopPropagation()}>
         <div className="preview-head">
-          <h2>{t.openPreview}</h2>
-          <Segmented value={viewport} onChange={pickViewport} options={[["desktop", t.desktop], ["mobile", t.mobile]]} />
+          <Glyph name="desktop_windows" size={20} />
+          <span className="preview-title">{t.previewTitle}</span>
+          <div className="preview-seg" role="group">
+            <button type="button" className={mode === "desktop" ? "on" : ""} aria-pressed={mode === "desktop"} onClick={() => setMode("desktop")}>{t.previewDesktop}</button>
+            <button type="button" className={mode === "mobile" ? "on" : ""} aria-pressed={mode === "mobile"} onClick={() => setMode("mobile")}>{t.previewMobile}</button>
+          </div>
           <IconButton icon="close" title={t.close} onClick={onClose} />
         </div>
-        {viewport === "mobile" && (
-          <div className="preview-bar">
-            <span className="preview-bar-label">{t.screenSize}</span>
-            <div className="preview-sizes">
-              {FRAME_SIZES.map(([w, name]) => (
-                <button key={w} type="button" className={`size-chip${size === w ? " on" : ""}`} title={name} onClick={() => setSize(w)}>
-                  {w}
-                </button>
-              ))}
-            </div>
-            <span className="preview-dim">{size} px</span>
-          </div>
-        )}
-        <div className={`preview-stage ${viewport}${resizing ? " resizing" : ""}`} ref={stage}>
-          <div className="preview-shell" style={viewport === "mobile" ? { width: size } : undefined}>
-            {viewport === "mobile" && (
-              <>
-                <button type="button" className="preview-handle left" aria-label={`${t.screenSize} −`} {...handle} />
-                <button type="button" className="preview-handle right" aria-label={`${t.screenSize} +`} {...handle} />
-              </>
-            )}
-            <iframe className="preview-frame" title={t.openPreview} srcDoc={html} sandbox="allow-scripts" />
-          </div>
+        <div className={`preview-stage${mode === "mobile" ? " mobile" : ""}`}>
+          {url ? <iframe title={t.previewTitle} src={url} className="preview-frame" /> : <p className="preview-empty">{t.previewOff}</p>}
         </div>
-      </motion.section>
+      </motion.div>
     </motion.div>
   );
 }
@@ -819,7 +744,7 @@ function GetDialog({ t, config, data, avatar, onLogin, onClose, onCopied }: { t:
   const upload = async (who: string) => {
     setPhase("work");
     const c = { ...config, login: who };
-    await install(token.current, who, profileFiles(c, data, avatar), setStep);
+    await install(token.current, who, profileFiles(c, await withBlog(c, data), avatar), setStep);
     setPhase("done");
   };
 
@@ -994,7 +919,7 @@ function ZipSteps({ t, login, onAgain }: { t: Dict; login: string; onAgain: () =
   );
 }
 
-function Landing({ login, t, dark, lang, onRemix, onScratch }: { login: string; t: Dict; dark: boolean; lang: Lang; onRemix: (c: Config) => void; onScratch: () => void }) {
+function Landing({ login, t, dark, onRemix, onScratch }: { login: string; t: Dict; dark: boolean; onRemix: (c: Config) => void; onScratch: () => void }) {
   const [theirs, setTheirs] = useState<Config | null>(null);
   const [missing, setMissing] = useState(false);
   const [view, setView] = useState<{ data: Data; avatar: string | null } | null>(null);
@@ -1002,7 +927,7 @@ function Landing({ login, t, dark, lang, onRemix, onScratch }: { login: string; 
     const name = encodeURIComponent(login);
     fetch(`https://raw.githubusercontent.com/${name}/${name}/HEAD/profile.json`)
       .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((c: Config) => setTheirs(migrate(c, lang)))
+      .then((c: Config) => setTheirs(migrate(c)))
       .catch(() => setMissing(true));
     loadProfile(login).then(setView).catch(() => {});
   }, [login]);

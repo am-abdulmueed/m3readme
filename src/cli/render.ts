@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import core from "../render/core-icons.json";
-import { readme, render, streakOf, type Config, type Data, type Day, type Icons, type Repo } from "../render";
+import { fetchPosts, readme, render, SITE_FILE_NAMES, siteFiles, siteOf, streakOf, type Config, type Data, type Day, type Icons, type Repo } from "../render";
 
 const NOISE = new Set(["Inno Setup", "Batchfile", "PowerShell", "VBScript", "Shell", "Makefile", "Dockerfile"]);
 const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || "";
@@ -109,19 +109,36 @@ function hash(s: string) {
   return (h >>> 0).toString(16);
 }
 
+function readJson<T>(path: string): T {
+  const text = readFileSync(path, "utf8");
+  try {
+    return JSON.parse(text) as T;
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      throw new Error(`Invalid JSON in ${path}: ${error.message}. Fix the JSON or regenerate ${path} from M3Readme.`);
+    }
+    throw error;
+  }
+}
+
 // Main
 async function main() {
-  const config: Config = JSON.parse(readFileSync("profile.json", "utf8"));
+  const config = readJson<Config>("profile.json");
   const icons: Icons = structuredClone(core) as Icons;
   if (existsSync(".profile/icons.json")) {
-    const own: Icons = JSON.parse(readFileSync(".profile/icons.json", "utf8"));
+    const own = readJson<Partial<Icons>>(".profile/icons.json");
     Object.assign(icons.symbol, own.symbol);
     Object.assign(icons.brand, own.brand);
   }
   mkdirSync(".profile", { recursive: true });
   const cacheFile = ".profile/data.json";
-  const cached = existsSync(cacheFile) ? JSON.parse(readFileSync(cacheFile, "utf8")) : null;
+  const cached = existsSync(cacheFile) ? readJson<{ key?: string; blog?: Data["blog"] }>(cacheFile) : null;
   const data = await fetchData(config.login);
+  const site = siteOf(config);
+  if (site.enabled && site.pages.blog) {
+    const posts = await fetchPosts(site);
+    data.blog = posts ?? cached?.blog ?? [];
+  }
   const ava = await avatar(config.login);
   const { days, ...rest } = data;
   const day = new Date().toISOString().slice(0, 10);
@@ -138,7 +155,13 @@ async function main() {
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, content);
   }
-  writeFileSync("README.md", readme(config, data, files));
+  const markup = readme(config, data, files);
+  writeFileSync("README.md", markup);
+  if (site.enabled) {
+    const pages = siteFiles({ c: config, d: data, icons, readme: markup });
+    for (const [path, content] of Object.entries(pages)) writeFileSync(path, content);
+    for (const f of SITE_FILE_NAMES) if (f !== "index.html" && !pages[f] && existsSync(f)) unlinkSync(f);
+  }
   console.log("done");
 }
 

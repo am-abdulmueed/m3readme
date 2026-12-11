@@ -1,12 +1,12 @@
 import { AnimatePresence, motion, Reorder, useDragControls } from "motion/react";
 import { useState } from "react";
 import { projectList, projectView, waveShape } from "../render/blocks";
-import type { Config, Data, Repo, SchemeName, WaveStyle } from "../render";
+import { analyticsDashboard, siteOf, type Config, type Data, type Repo, type SchemeName, type SiteConfig, type SiteTemplate, type WaveStyle } from "../render";
 import type { Dict } from "./i18n";
-import { activePreset, applyPreset, PRESETS, type PresetId } from "./presets";
+import { activePreset, activeTheme, applyPreset, applyTheme, PRESETS, THEMES, type PresetId, type ThemeId } from "./presets";
 import { bouncy, Button, expandSocialUrl, Field, Glyph, IconButton, IconSelect, ItemList, PlatformPicker, Section, Segmented, ShapePicker, spring, Switch } from "./ui";
 
-export type SheetId = "hero" | "about" | "stack" | "projects" | "stats" | "streak" | "socials" | "buttons" | "support" | "quote" | "wave" | "style";
+export type SheetId = "hero" | "about" | "stack" | "projects" | "stats" | "streak" | "socials" | "buttons" | "support" | "quote" | "wave" | "style" | "site";
 
 interface Props {
   c: Config;
@@ -231,46 +231,46 @@ function Socials({ c, set, t }: Props) {
   const [picking, setPicking] = useState(false);
   return (
     <>
-      <Section title={t.socialView}>
-        <Segmented value={st.variant} onChange={(variant) => up({ variant })} options={[["icon", t.socialIcons], ["chip", t.socialChips]]} />
-        <Switch label={t.cardBg} value={!!st.card} onChange={(card) => up({ card })} />
-        <div className="chips-wrap">
-          {(Object.keys(t.socialFills) as Config["socials"]["fill"][]).map((f) => (
-            <motion.button key={f} type="button" layout className={`filter-chip${st.fill === f ? " on" : ""}`} onClick={() => up({ fill: f })} whileTap={{ scale: 0.92 }} transition={bouncy}>
-              {st.fill === f && <Glyph name="check" size={18} />}
-              {t.socialFills[f]}
-            </motion.button>
-          ))}
-        </div>
-      </Section>
-      <Section title={t.shape}>
-        {st.variant === "icon" ? (
-          <ShapePicker value={st.shape} onChange={(shape) => up({ shape })} allowAuto autoLabel={t.mix} />
-        ) : (
-          <Segmented value={st.shape === "soft" ? "soft" : "pill"} onChange={(v) => up({ shape: v === "soft" ? "soft" : undefined })} options={[["pill", t.rounded], ["soft", t.squarish]]} />
-        )}
-      </Section>
-      <Section title={t.socialUrl}>
-        <ItemList
-          items={items}
-          onChange={(v) => up({ items: v.map((i) => ({ icon: i.icon, url: i.label })) })}
+    <Section title={t.socialView}>
+      <Segmented value={st.variant} onChange={(variant) => up({ variant })} options={[["icon", t.socialIcons], ["chip", t.socialChips]]} />
+      <Switch label={t.cardBg} value={!!st.card} onChange={(card) => up({ card })} />
+      <div className="chips-wrap">
+        {(Object.keys(t.socialFills) as Config["socials"]["fill"][]).map((f) => (
+          <motion.button key={f} type="button" layout className={`filter-chip${st.fill === f ? " on" : ""}`} onClick={() => up({ fill: f })} whileTap={{ scale: 0.92 }} transition={bouncy}>
+            {st.fill === f && <Glyph name="check" size={18} />}
+            {t.socialFills[f]}
+          </motion.button>
+        ))}
+      </div>
+    </Section>
+    <Section title={t.shape}>
+      {st.variant === "icon" ? (
+        <ShapePicker value={st.shape} onChange={(shape) => up({ shape })} allowAuto autoLabel={t.mix} />
+      ) : (
+        <Segmented value={st.shape === "soft" ? "soft" : "pill"} onChange={(v) => up({ shape: v === "soft" ? "soft" : undefined })} options={[["pill", t.rounded], ["soft", t.squarish]]} />
+      )}
+    </Section>
+    <Section title={t.socialUrl}>
+      <ItemList
+        items={items}
+        onChange={(v) => up({ items: v.map((i) => ({ icon: i.icon, url: i.label })) })}
+        t={t}
+        max={8}
+        prefer="brands"
+        fresh={{ icon: "brand:github", label: "https://" }}
+        onAdd={() => setPicking(true)}
+        expand={expandSocialUrl}
+      />
+    </Section>
+    <AnimatePresence>
+      {picking && (
+        <PlatformPicker
           t={t}
-          max={8}
-          prefer="brands"
-          fresh={{ icon: "brand:github", label: "https://" }}
-          onAdd={() => setPicking(true)}
-          expand={expandSocialUrl}
+          onClose={() => setPicking(false)}
+          onPick={(p) => { setPicking(false); set((c) => ({ ...c, socials: { ...c.socials, items: [...c.socials.items, { icon: p.icon, url: p.url }] } })); }}
         />
-      </Section>
-      <AnimatePresence>
-        {picking && (
-          <PlatformPicker
-            t={t}
-            onClose={() => setPicking(false)}
-            onPick={(p) => { setPicking(false); set((c) => ({ ...c, socials: { ...c.socials, items: [...c.socials.items, { icon: p.icon, url: p.url }] } })); }}
-          />
-        )}
-      </AnimatePresence>
+      )}
+    </AnimatePresence>
     </>
   );
 }
@@ -365,16 +365,16 @@ function Support({ c, set, t }: Props) {
 function Quote({ c, set, t }: Props) {
   return (
     <Section>
-      <Field label={t.quoteText || "Quote text"} value={c.quote?.text || ""} onChange={(text) => set((c) => ({ ...c, quote: { ...c.quote, text } }))} maxLength={120} />
-      <Field label={t.quoteAuthor || "Author"} value={c.quote?.author || ""} onChange={(author) => set((c) => ({ ...c, quote: { ...c.quote, author } }))} maxLength={40} />
-      <IconSelect value={c.quote?.icon || "format_quote"} onChange={(icon) => set((c) => ({ ...c, quote: { ...c.quote, icon } }))} t={t} />
+      <Field label={t.quoteText} value={c.quote.text} onChange={(text) => set((c) => ({ ...c, quote: { ...c.quote, text } }))} maxLength={120} />
+      <Field label={t.quoteAuthor} value={c.quote.author} onChange={(author) => set((c) => ({ ...c, quote: { ...c.quote, author } }))} maxLength={40} />
+      <IconSelect value={c.quote.icon || "format_quote"} onChange={(icon) => set((c) => ({ ...c, quote: { ...c.quote, icon } }))} t={t} />
     </Section>
   );
 }
 
 // Wave
 function Wave({ c, set, t }: Props) {
-  const style = c.wave?.style ?? "wave";
+  const style = c.wave.style;
   return (
     <Section title={t.waveStyle}>
       <div className="wave-samples">
@@ -417,6 +417,16 @@ function Style({ c, set, t, avatarSeed, onReset, onImage }: Props & { avatarSeed
           ))}
         </div>
       </Section>
+      <Section title={t.themes}>
+        <div className="chips-wrap">
+          {(Object.keys(THEMES) as ThemeId[]).map((id) => (
+            <motion.button key={id} type="button" className={`filter-chip${activeTheme(c) === id ? " on" : ""}`} onClick={() => set((c) => applyTheme(c, id))} whileTap={{ scale: 0.92 }} transition={bouncy}>
+              <span className="dot" style={{ background: THEMES[id].seed, width: 14, height: 14, borderRadius: "50%", display: "inline-block" }} />
+              {t.themeNames[id]}
+            </motion.button>
+          ))}
+        </div>
+      </Section>
       <Section title={t.seed}>
         <div className="swatches">
           {SEEDS.map((s) => (
@@ -444,7 +454,7 @@ function Style({ c, set, t, avatarSeed, onReset, onImage }: Props & { avatarSeed
       <Section title={t.scheme}>
         <div className="chips-wrap">
           {(Object.keys(t.schemes) as SchemeName[]).map((s) => (
-            <motion.button key={s} type="button" layout className={`filter-chip${c.scheme === s ? " on" : ""}`} onClick={() => set((c) => ({ ...c, scheme: s }))} whileTap={{ scale: 0.92 }} transition={bouncy}>
+            <motion.button key={s} type="button" className={`filter-chip${c.scheme === s ? " on" : ""}`} onClick={() => set((c) => ({ ...c, scheme: s }))} whileTap={{ scale: 0.92 }} transition={bouncy}>
               {c.scheme === s && <Glyph name="check" size={18} />}
               {t.schemes[s]}
             </motion.button>
@@ -462,6 +472,87 @@ function Style({ c, set, t, avatarSeed, onReset, onImage }: Props & { avatarSeed
   );
 }
 
+// Website
+function Website({ c, set, t }: Props) {
+  const s = siteOf(c);
+  const up = (v: Partial<SiteConfig>) => set((c) => ({ ...c, site: { ...siteOf(c), ...v } }));
+  const dash = analyticsDashboard(s.analytics);
+  const pages = Object.keys(t.sitePageNames) as (keyof SiteConfig["pages"])[];
+  return (
+    <>
+      <Section>
+        <Switch label={t.siteOn} value={s.enabled} onChange={(enabled) => up({ enabled })} />
+        <p className="hint">{t.siteNote}</p>
+      </Section>
+      {s.enabled && (
+        <>
+          <Section title={t.siteDesign}>
+            <div className="chips-wrap">
+              {(Object.keys(t.siteTemplates) as SiteTemplate[]).map((id) => (
+                <motion.button key={id} type="button" className={`filter-chip${s.template === id ? " on" : ""}`} onClick={() => up({ template: id })} whileTap={{ scale: 0.92 }} transition={bouncy}>
+                  {s.template === id && <Glyph name="check" size={18} />}
+                  {t.siteTemplates[id]}
+                </motion.button>
+              ))}
+            </div>
+          </Section>
+          <Section title={t.sitePages}>
+            {pages.map((p) => (
+              <Switch key={p} label={t.sitePageNames[p]} value={s.pages[p]} onChange={(v) => up({ pages: { ...s.pages, [p]: v } })} />
+            ))}
+          </Section>
+          <Section title={t.domain}>
+            <Field value={s.domain} placeholder="example.com" onChange={(domain) => up({ domain })} maxLength={253} />
+            <p className="hint">{t.domainHint}</p>
+          </Section>
+          <Section title={t.seoSection || "SEO"}>
+            <Field label={t.seoTitle || "SEO title"} value={s.seo.title} placeholder={c.hero.name || c.login} onChange={(title) => up({ seo: { ...s.seo, title } })} maxLength={120} />
+            <Field label={t.seoDescription || "Meta description"} value={s.seo.description} placeholder={c.hero.subtitle || ""} onChange={(description) => up({ seo: { ...s.seo, description } })} maxLength={320} />
+            <Field label={t.seoKeywords || "Keywords"} value={s.seo.keywords} placeholder="developer, portfolio, react" onChange={(keywords) => up({ seo: { ...s.seo, keywords } })} maxLength={300} />
+            <Field label={t.seoTwitter || "Twitter / X handle"} value={s.seo.twitter} placeholder="username" onChange={(twitter) => up({ seo: { ...s.seo, twitter } })} maxLength={40} />
+            <p className="hint">{t.seoHint || "Leave empty to auto-generate. Keywords and Twitter help social previews and search."}</p>
+          </Section>
+          {s.pages.blog && (
+            <Section title={t.blogSection}>
+              <Segmented value={s.blog.source} options={Object.entries(t.blogSources) as [SiteConfig["blog"]["source"], string][]} onChange={(source) => up({ blog: { ...s.blog, source } })} />
+              {s.blog.source !== "none" && (
+                <>
+                  <Field label={t.blogValue} value={s.blog.value} placeholder={s.blog.source === "devto" ? "username" : "https://example.com/feed.xml"} onChange={(value) => up({ blog: { ...s.blog, value } })} maxLength={300} />
+                  <Field label={t.blogLimit} value={String(s.blog.limit)} onChange={(v) => up({ blog: { ...s.blog, limit: Math.min(12, Math.max(1, Number(v.replace(/\D/g, "")) || 1)) } })} maxLength={2} />
+                  <p className="hint">{t.blogNote}</p>
+                </>
+              )}
+            </Section>
+          )}
+          {s.pages.contact && (
+            <Section title={t.contactSection}>
+              <Field label={t.contactEmail} value={s.contact.email} placeholder="me@example.com" onChange={(email) => up({ contact: { ...s.contact, email } })} maxLength={254} />
+              <Field label={t.contactEndpoint} value={s.contact.endpoint} placeholder="https://formspree.io/f/..." onChange={(endpoint) => up({ contact: { ...s.contact, endpoint } })} maxLength={300} />
+              <p className="hint">{t.contactHint}</p>
+            </Section>
+          )}
+          <Section title={t.analyticsSection}>
+            <Segmented value={s.analytics.provider} options={Object.entries(t.analyticsProviders) as [SiteConfig["analytics"]["provider"], string][]} onChange={(provider) => up({ analytics: { ...s.analytics, provider } })} />
+            {s.analytics.provider !== "none" && (
+              <>
+                <Field label={t.analyticsId} value={s.analytics.id} onChange={(id) => up({ analytics: { ...s.analytics, id } })} maxLength={80} />
+                {s.analytics.provider === "umami" && <Field label={t.analyticsHost} value={s.analytics.host} placeholder="https://cloud.umami.is" onChange={(host) => up({ analytics: { ...s.analytics, host } })} maxLength={200} />}
+                <p className="hint">{t.analyticsIdHint}</p>
+                {dash && <Button kind="tonal" icon="monitoring" href={dash}>{t.dashboard}</Button>}
+              </>
+            )}
+          </Section>
+          <Section title={t.customSection}>
+            <Field label={t.customHtml} value={s.customHtml} onChange={(customHtml) => up({ customHtml })} multiline maxLength={20000} />
+            <Field label={t.customCss} value={s.customCss} onChange={(customCss) => up({ customCss })} multiline maxLength={20000} />
+            <p className="hint">{t.customWarn}</p>
+          </Section>
+        </>
+      )}
+    </>
+  );
+}
+
 export function SheetBody({ id, ...p }: Props & { id: SheetId; avatarSeed: string | null; onReset: () => void; onImage: (f: File) => void }) {
   if (id === "hero") return <Hero {...p} />;
   if (id === "about") return <About {...p} />;
@@ -474,5 +565,6 @@ export function SheetBody({ id, ...p }: Props & { id: SheetId; avatarSeed: strin
   if (id === "streak") return <Streak {...p} />;
   if (id === "socials") return <Socials {...p} />;
   if (id === "wave") return <Wave {...p} />;
+  if (id === "site") return <Website {...p} />;
   return <Style {...p} />;
 }

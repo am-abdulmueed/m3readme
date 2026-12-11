@@ -1,6 +1,6 @@
 import { zipSync, strToU8 } from "fflate";
 import core from "../render/core-icons.json";
-import { pickIcons, readme, render, streakOf, usedIcons, websiteMarkup, type Config, type Data, type Day, type Icons, type Repo } from "../render";
+import { fetchPosts, legacyIndex, pickIcons, readme, render, siteFiles, siteOf, streakOf, usedIcons, type Config, type Data, type Day, type Icons, type Repo } from "../render";
 
 // Icons
 export const store: Icons = structuredClone(core) as Icons;
@@ -231,6 +231,9 @@ const PAGES_WORKFLOW = `name: Deploy profile website
 on:
   push:
     branches: ["main", "master"]
+  workflow_run:
+    workflows: ["M3Readme"]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -244,6 +247,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: \${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     environment:
       name: github-pages
       url: \${{ steps.deployment.outputs.page_url }}
@@ -251,11 +255,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+        with:
+          enablement: true
       - name: Prepare website
         run: |
           mkdir -p _site
-          cp index.html _site/
           cp -r assets _site/assets
+          for f in *.html CNAME sitemap.xml robots.txt; do
+            if [ -f "$f" ]; then cp "$f" _site/; fi
+          done
+          ls -la _site
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
@@ -288,92 +297,31 @@ jobs:
           token: \${{ secrets.PROFILE_TOKEN || github.token }}
 `;
 
-export function profileFiles(c: Config, d: Data, avatar: string | null, initialTheme?: "light" | "dark") {
+export function profileFiles(c: Config, d: Data, avatar: string | null) {
   const svgs = render(c, d, store, avatar);
   const files: Record<string, string> = { ...svgs };
   const profileMarkup = readme(c, d, svgs);
-  const pageMarkup = websiteMarkup(c, d, svgs);
   files["README.md"] = profileMarkup;
-  const safeTitle = (c.hero.name || c.login).replace(/[&<>"]/g, (x) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[x]!));
-  const safeDescription = (c.hero.subtitle || `GitHub profile of ${c.login}`).replace(/[&<>"]/g, (x) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[x]!));
-  const themeAttribute = initialTheme ? ` data-theme="${initialTheme}"` : "";
-  const themeMode = initialTheme ? JSON.stringify(initialTheme) : '"system"';
-  files["index.html"] = `<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="${safeDescription}">
-  <meta name="color-scheme" content="light dark">
-  <title>${safeTitle} — GitHub Profile</title>
-  <style>
-    * { box-sizing: border-box; }
-    body { --page-bg: #fff; --page-fg: #242424; margin: 0; padding: 24px 32px; background: var(--page-bg); color: var(--page-fg); font-family: Arial, Helvetica, sans-serif; transition: background-color .2s, color .2s; }
-    body[data-theme="dark"] { --page-bg: #0d1117; --page-fg: #e6edf3; }
-    @media (prefers-color-scheme: dark) { body:not([data-theme]) { --page-bg: #0d1117; --page-fg: #e6edf3; } }
-    main { width: 100%; max-width: 840px; margin: 0 auto; }
-    .profile { display: flex; flex-direction: column; gap: 16px; }
-    .profile-block { width: 100%; min-width: 0; }
-    picture { display: block; max-width: 100%; }
-    img { display: block; max-width: 100%; height: auto; }
-    .profile-art { width: 100%; }
-    .profile-art img { width: 100%; }
-    .row-art { flex: none; }
-    .row-art img { width: 100%; }
-    .project-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px 2%; }
-    .project-link { display: block; width: 49%; min-width: 0; }
-    .profile-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; max-width: 100%; }
-    .profile-row.row-card { flex-wrap: nowrap; gap: 0; }
-    .row-link { display: block; flex: none; }
-    .profile-credit { display: flex; justify-content: center; }
-    .profile-credit picture { width: auto; }
-  </style>
-</head>
-<body${themeAttribute}>
-<main class="profile">
-${pageMarkup}
-</main>
-<script>
-  (() => {
-    const preference = window.matchMedia("(prefers-color-scheme: dark)");
-    const mode = ${themeMode};
-    const applyTheme = () => {
-      const dark = mode === "dark" || (mode === "system" && preference.matches);
-      document.body.dataset.theme = dark ? "dark" : "light";
-      document.documentElement.style.colorScheme = dark ? "dark" : "light";
-      document.querySelectorAll("picture source").forEach((source) => {
-        source.media = dark ? "all" : "not all";
-      });
-    };
-    preference.addEventListener("change", () => {
-      if (mode === "system") applyTheme();
-    });
-    applyTheme();
-  })();
-</script>
-</body>
-</html>
-`;
-  files["profile.json"] = JSON.stringify(c, null, 2) + "\\n";
+  const site = siteFiles({ c, d, icons: store, readme: profileMarkup });
+  if (Object.keys(site).length) Object.assign(files, site);
+  else files["index.html"] = legacyIndex(c, profileMarkup);
+  files["profile.json"] = JSON.stringify(c, null, 2) + "\n";
   files[".profile/icons.json"] = JSON.stringify(pickIcons(store, usedIcons(c, d)));
   files[".github/workflows/expressive-profile.yml"] = WORKFLOW;
   files[".github/workflows/pages.yml"] = PAGES_WORKFLOW;
   return files;
 }
 
-export function buildPreviewPage(c: Config, d: Data, avatar: string | null, theme?: "light" | "dark") {
-  const files = profileFiles(c, d, avatar, theme);
-  let html = files["index.html"];
-  for (const [path, svg] of Object.entries(files)) {
-    if (path.startsWith("assets/") && path.endsWith(".svg")) {
-      const dataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg).replace(/'/g, "%27")}`;
-      html = html.replaceAll(path, dataUrl);
-    }
-  }
-  return html;
+/** Adds the blog posts when the browser is allowed to read the source (dev.to is, most RSS feeds are not). The workflow fills in the rest. */
+export async function withBlog(c: Config, d: Data): Promise<Data> {
+  const site = siteOf(c);
+  if (!site.enabled || !site.pages.blog || site.blog.source === "none") return d;
+  const blog = await fetchPosts(site);
+  return blog ? { ...d, blog } : d;
 }
 
-export async function buildZip(c: Config, d: Data, avatar: string | null) {
+export async function buildZip(c: Config, d0: Data, avatar: string | null) {
+  const d = await withBlog(c, d0);
   const files: Record<string, Uint8Array> = {};
   for (const [path, text] of Object.entries(profileFiles(c, d, avatar))) files[path] = strToU8(text);
   const zip = zipSync(files, { level: 9 });

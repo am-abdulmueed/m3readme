@@ -51,11 +51,11 @@ describe("slug", () => {
 
 describe("defaults", () => {
   it("includes the support block in the order", () => {
-    expect(defaults("am-abdulmueed", "en").order).toContain("support");
+    expect(defaults("am-abdulmueed").order).toContain("support");
   });
 
   it("seeds the support block with donation links", () => {
-    const c = defaults("am-abdulmueed", "en");
+    const c = defaults("am-abdulmueed");
     expect(c.support.items.length).toBeGreaterThan(0);
     expect(c.support.items[0].icon).toBe("brand:kofi");
   });
@@ -63,7 +63,7 @@ describe("defaults", () => {
 
 describe("usedIcons", () => {
   it("collects the support section and button icons", () => {
-    const names = usedIcons(defaults("am-abdulmueed", "en"), data);
+    const names = usedIcons(defaults("am-abdulmueed"), data);
     expect(names).toContain("volunteer_activism");
     expect(names).toContain("brand:kofi");
     expect(names).toContain("brand:githubsponsors");
@@ -72,14 +72,14 @@ describe("usedIcons", () => {
 
 describe("render", () => {
   it("emits a support card", () => {
-    const c = defaults("am-abdulmueed", "en");
+    const c = defaults("am-abdulmueed");
     const files = render(c, data, icons, null, ["light"]);
     expect(files["assets/support-light.svg"]).toBeTruthy();
     expect(files["assets/support-light.svg"]).toContain(c.support.title);
   });
 
   it("points the credit link at the live site", () => {
-    const c = defaults("am-abdulmueed", "en");
+    const c = defaults("am-abdulmueed");
     const files = render(c, data, icons, null, ["light"]);
     const md = readme(c, data, files);
     expect(md).toContain(SITE_URL);
@@ -88,7 +88,7 @@ describe("render", () => {
   });
 
   it("wraps the credit in a clickable link to the site", () => {
-    const c = defaults("am-abdulmueed", "en");
+    const c = defaults("am-abdulmueed");
     const files = render(c, data, icons, null, ["light"]);
     expect(files["assets/credit-light.svg"]).toContain("Designed by M3Readme");
     const md = readme(c, data, files);
@@ -97,7 +97,7 @@ describe("render", () => {
   });
 
   it("writes the support image into the README when the block is visible", () => {
-    const c = defaults("am-abdulmueed", "en");
+    const c = defaults("am-abdulmueed");
     const files = render(c, data, icons, null, ["light"]);
     const md = readme(c, data, files);
     expect(md).toContain("assets/support-light.svg");

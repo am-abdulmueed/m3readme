@@ -2,7 +2,9 @@ export type BlockId = "hero" | "about" | "stack" | "projects" | "stats" | "strea
 export type ShapeName = "cookie" | "cookie12" | "clover" | "sunny" | "flower" | "pill" | "soft" | "gem" | "star" | "burst" | "daisy" | "blob" | "squircle" | "ripple";
 export type SchemeName = "tonalSpot" | "vibrant" | "expressive" | "fidelity" | "monochrome" | "neutral" | "rainbow";
 export type WaveStyle = "wave" | "zigzag" | "steps" | "arcs" | "dots" | "braid";
-export type Lang = "en" | "ru" | "ur";
+export type SiteTemplate = "classic" | "material" | "minimal" | "terminal" | "editorial" | "neon" | "glass" | "soft";
+export type AnalyticsProvider = "none" | "goatcounter" | "plausible" | "umami" | "ga";
+export type BlogSource = "none" | "devto" | "rss";
 
 export interface Item {
   icon: string;
@@ -23,6 +25,29 @@ export interface Override {
   text?: string;
   icon?: string;
   shape?: ShapeName;
+}
+
+export interface SiteConfig {
+  /** Build the multi page website. When false only the legacy single page index.html is written. */
+  enabled: boolean;
+  template: SiteTemplate;
+  pages: { about: boolean; projects: boolean; blog: boolean; contact: boolean };
+  /** Custom domain such as example.com. Written to CNAME. */
+  domain: string;
+  /** Extra HTML placed on the home page, before the footer. */
+  customHtml: string;
+  customCss: string;
+  blog: { source: BlogSource; value: string; limit: number };
+  /** A form endpoint (Formspree, Web3Forms, Getform...) and or a public email address. */
+  contact: { email: string; endpoint: string };
+  analytics: { provider: AnalyticsProvider; id: string; host: string };
+  /** Advanced SEO overrides. Empty values fall back to generated defaults. */
+  seo: {
+    title: string;
+    description: string;
+    keywords: string;
+    twitter: string;
+  };
 }
 
 export interface Config {
@@ -75,6 +100,16 @@ export interface Config {
   buttons: { items: LinkButton[]; card?: boolean };
   support: { title: string; items: LinkButton[] };
   quote: { text: string; author: string; icon?: string };
+  site?: SiteConfig;
+}
+
+export interface Post {
+  title: string;
+  url: string;
+  date: string;
+  summary: string;
+  /** Sanitised article HTML from the feed. Rendered on the in-site post page. */
+  content?: string;
 }
 
 export interface Repo {
@@ -103,6 +138,7 @@ export interface Data {
   streak: { current: number; longest: number };
   pins: Repo[];
   all: Repo[];
+  blog?: Post[];
 }
 
 export interface Icons {

@@ -26,16 +26,15 @@ Generator of GitHub profile READMEs in the Material 3 Expressive style. The prof
 
 ## Features
 
-- Blocks: header, socials, about, tech stack, project cards, activity, streak, divider, link buttons, support, **quote**. The divider has six styles: wave, zigzag, steps, arcs, dots and braid.
-- Live preview with editing by click, drag to reorder, hiding blocks. A full-screen preview opens the profile in a desktop or mobile frame, with device sizes and drag handles to resize it.
-- Exports a personal website next to the README: `index.html` and `assets/` with a GitHub Pages workflow, published at `USERNAME.github.io`.
+- Blocks: header, socials, about, tech stack, project cards, activity, streak, divider, link buttons, support.
+- Live preview with editing by click, drag to reorder, hiding blocks.
 - Material 3 color palette built from one color, a custom color or an image. Seven palette styles, light and dark themes.
 - Eight Material 3 shapes for the avatar, project cards and social icons.
 - Typing animation for the subtitle and animations in every card. Animations can be turned off.
 - Icon search across Material Symbols and Simple Icons.
 - Adding a social or button opens a searchable platform picker with ready-made links: email, website, phone, GitHub, YouTube, Instagram, Telegram, Discord, TikTok, and more. Recently used platforms are shown first, and a bare `@handle` is turned into the full profile link.
-- Templates (including a new **Creative** preset with quote), a shareable link to a setup and a "make one like this" page for any profile built with the generator.
-- English, Russian and **Urdu** interface.
+- Templates, a shareable link to a setup and a "make one like this" page for any profile built with the generator.
+- English and Russian interface.
 - Installable app with offline support: a web manifest, an app icon and a service worker cache the app shell, a banner shows when the connection drops, and a notice offers a refresh when a new version ships.
 - SEO ready: Open Graph and Twitter cards with a social preview image, JSON-LD structured data, a canonical URL, `robots.txt` and `sitemap.xml`.
 - Keyboard and screen-reader friendly: a skip link, focus trapping in dialogs and labelled controls.
@@ -167,3 +166,20 @@ The code is under the [MIT License](LICENSE).
 - Google Sans Flex and Roboto Flex: SIL Open Font License, see `fonts/`.
 - Material Symbols: Apache License 2.0.
 - Simple Icons: CC0 1.0. Brand icons belong to their owners.
+
+## Website features
+
+Turn on **Website** in the editor (globe icon) and the profile repository also gets a real website, rebuilt every hour by the same workflow.
+
+- **Designs:** Material, Minimal, Terminal, Classic (the README mirrored). Eight colour themes in Style.
+- **Pages:** Home, About, Projects, Blog, Resume, Contact, 404, plus `sitemap.xml` and `robots.txt`.
+- **Advanced SEO:** custom title, description, keywords; Open Graph + Twitter cards; JSON-LD (`Person`, `WebSite`, `ProfilePage`); canonical; robots meta; per-page descriptions; sitemap with `lastmod` / `changefreq` / `priority`.
+- **Custom domain:** writes `CNAME`. Point a CNAME DNS record at `your-name.github.io`, then enable HTTPS in the Pages settings.
+- **Custom HTML and CSS:** your own block on the home page and your own styles. This code runs as written, so paste only code you trust. It is dropped from shared links and remixes.
+- **Blog:** dev.to username or any RSS/Atom feed (Medium works). Posts are fetched by the workflow.
+- **Contact form:** posts to a form service you choose (Formspree, Web3Forms, Getform) over https, plus an email link.
+- **Analytics:** GoatCounter, Plausible, Umami or Google Analytics, with a link to the provider dashboard.
+- **Resume:** `resume.html` with experience and education, print styles and a Print / Save as PDF button.
+- **Website languages:** English, Russian, Urdu, Hindi, Arabic, Spanish, French, German, Turkish, Indonesian, Portuguese, with right to left layout. README images keep the editor languages because they use an embedded font.
+
+Profiles installed before this release keep their one page site until Website is turned on.
